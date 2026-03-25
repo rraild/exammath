@@ -5,13 +5,9 @@ export function Footer() {
   return (
     <footer className="bg-gray-800 text-gray-400 py-6">
       <div className="max-w-6xl mx-auto px-4 flex flex-col md:flex-row items-center justify-between gap-6 md:gap-4">
-        
         <div className="text-center md:text-left text-xs space-y-2 md:space-y-1 order-2 md:order-1">
           <p>&copy; 2026 exammath.ru</p>
-          <Link
-            href="/privacy"
-            className="hover:text-white underline transition block"
-          >
+          <Link href="/privacy" className="hover:text-white underline transition block">
             Политика конфиденциальности
           </Link>
         </div>
@@ -42,7 +38,6 @@ export function Footer() {
             <Image src="/github-mark-white.svg" alt="GitHub" width={24} height={24} />
           </Link>
         </div>
-
       </div>
     </footer>
   );

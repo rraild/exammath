@@ -24,8 +24,8 @@ export function CookieConsent() {
   return (
     <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 z-50 bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg shadow-lg p-4 flex flex-col gap-3 transition-in slide-in-from-bottom-5">
       <div className="text-sm text-zinc-600 dark:text-zinc-400">
-        Мы используем файлы cookie для улучшения работы сайта. Продолжая
-        использовать сайт, вы соглашаетесь с нашей{' '}
+        Мы используем файлы cookie для улучшения работы сайта. Продолжая использовать
+        сайт, вы соглашаетесь с нашей{' '}
         <Link
           href="/privacy"
           className="underline hover:text-zinc-900 dark:hover:text-zinc-50"
