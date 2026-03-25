@@ -5,6 +5,7 @@ import './globals.css';
 import { AuthProvider } from '@/lib/auth-context';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
+import { CookieConsent } from '@/components/cookie-consent';
 
 const inter = Inter({ subsets: ['latin', 'cyrillic'] });
 
@@ -56,6 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Footer />
         </AuthProvider>
         <Toaster richColors position="bottom-right" />
+        <CookieConsent />
       </body>
     </html>
   );
