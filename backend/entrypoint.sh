@@ -28,7 +28,7 @@ asyncio.run(wait_for_db())
 "
 
 echo "Инициализация БД и импорт данных..."
-python -m backend.import_json /app/fipi_questions.json
+# python -m backend.import_json /app/fipi_questions.json
 
 echo "Запуск сервера..."
-exec uvicorn backend.main:app --host 0.0.0.0 --port 8000
+exec uvicorn backend.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips="*"
