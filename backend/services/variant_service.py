@@ -1,5 +1,6 @@
 from fastapi import HTTPException
 
+from backend.domain.models.user import User
 from backend.repositories.solution_repo import SolutionRepository
 from backend.repositories.task_repo import TaskRepository
 from backend.repositories.variant_repo import VariantRepository
@@ -125,10 +126,17 @@ class VariantService:
                 )
         return responses
 
-    async def delete(self, variant_id: int) -> None:
+    async def delete(self, variant_id: int, current_user: User) -> None:
         variant = await self._variants.get_by_id(variant_id)
         if not variant:
             raise HTTPException(404, "Вариант не найден")
+
+        if (
+            current_user.role != "admin"
+            and variant.created_by != current_user.id
+        ):
+            raise HTTPException(403, "Вы не можете удалить чужой вариант")
+
         await self._variants.delete(variant)
 
     async def _hydrate_many(self, variants: list) -> list[VariantResponse]:

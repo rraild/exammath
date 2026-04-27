@@ -69,5 +69,5 @@ async def get_variant_student_solutions(
 async def delete_variant(
     variant_id: int, current_user: TeacherOrAdmin, db: DbSession
 ) -> dict[str, bool]:
-    await get_service(db).delete(variant_id)
+    await get_service(db).delete(variant_id, current_user)
     return {"ok": True}

@@ -6,6 +6,7 @@ from backend.repositories.user_repo import UserRepository
 from backend.schemas.auth import (
     ChangePasswordRequest,
     ProfileUpdate,
+    PublicUserResponse,
     UserResponse,
 )
 from backend.schemas.stats import TypeStatItem, UserStatsResponse
@@ -55,6 +56,7 @@ async def change_password(
     if not verify_password(data.old_password, current_user.hashed_password):
         raise HTTPException(400, "Неверный текущий пароль")
     current_user.hashed_password = hash_password(data.new_password)
+    current_user.token_version += 1
     await UserRepository(db).save(current_user)
     return {"ok": True}
 
@@ -67,12 +69,24 @@ async def delete_account(
     return {"ok": True}
 
 
-@router.get("/user/{user_id}", response_model=UserResponse)
-async def get_user_profile(user_id: int, db: DbSession) -> UserResponse:
+@router.get("/user/{user_id}/history")
+async def get_user_history(
+    user_id: int, current_user: CurrentUser, db: DbSession
+) -> list[dict]:
+    if (
+        current_user.role not in ("admin", "teacher")
+        and current_user.id != user_id
+    ):
+        raise HTTPException(403, "Можно смотреть только свою историю")
+    return await get_stats_service(db).get_history(user_id)
+
+
+@router.get("/user/{user_id}", response_model=PublicUserResponse)
+async def get_user_profile(user_id: int, db: DbSession) -> PublicUserResponse:
     user = await UserRepository(db).get_by_id(user_id)
     if not user:
         raise HTTPException(404, "Пользователь не найден")
-    return UserResponse.model_validate(user)
+    return PublicUserResponse.model_validate(user)
 
 
 @router.get("/user/{user_id}/stats", response_model=UserStatsResponse)
@@ -91,15 +105,3 @@ async def get_user_type_stats(
     if not await repo.get_by_id(user_id):
         raise HTTPException(404, "Пользователь не найден")
     return await get_stats_service(db).get_type_stats(user_id)
-
-
-@router.get("/user/{user_id}/history")
-async def get_user_history(
-    user_id: int, current_user: CurrentUser, db: DbSession
-) -> list[dict]:
-    if (
-        current_user.role not in ("admin", "teacher")
-        and current_user.id != user_id
-    ):
-        raise HTTPException(403, "Можно смотреть только свою историю")
-    return await get_stats_service(db).get_history(user_id)

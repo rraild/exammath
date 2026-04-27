@@ -33,14 +33,25 @@ class User(Base):
         DateTime, default=lambda: datetime.now(timezone.utc)
     )
 
+    # ИСПРАВЛЕНО: Добавлен cascade="all, delete-orphan"
     solutions: Mapped[list[Solution]] = relationship(
-        "Solution", back_populates="user", lazy="selectin"
+        "Solution",
+        back_populates="user",
+        lazy="selectin",
+        cascade="all, delete-orphan",
     )
     stats: Mapped[UserStats | None] = relationship(
-        "UserStats", back_populates="user", uselist=False, lazy="selectin"
+        "UserStats",
+        back_populates="user",
+        uselist=False,
+        lazy="selectin",
+        cascade="all, delete-orphan",
     )
     class_memberships: Mapped[list[ClassMember]] = relationship(
-        "ClassMember", back_populates="user", lazy="selectin"
+        "ClassMember",
+        back_populates="user",
+        lazy="selectin",
+        cascade="all, delete-orphan",
     )
 
 

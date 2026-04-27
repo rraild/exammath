@@ -84,7 +84,12 @@ async def register(
     )
     await repo.create_stats(user.id)
 
-    _set_auth_cookie(response, create_access_token({"sub": user.id}))
+    _set_auth_cookie(
+        response,
+        create_access_token(
+            {"sub": user.id, "token_version": user.token_version}
+        ),
+    )
     return user
 
 
@@ -100,7 +105,12 @@ async def login(
     if not user or not verify_password(data.password, user.hashed_password):
         raise HTTPException(401, "Неверный логин или пароль")
 
-    _set_auth_cookie(response, create_access_token({"sub": user.id}))
+    _set_auth_cookie(
+        response,
+        create_access_token(
+            {"sub": user.id, "token_version": user.token_version}
+        ),
+    )
     return user
 
 

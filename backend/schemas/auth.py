@@ -63,3 +63,13 @@ class ChangePasswordRequest(BaseModel):
 
 class ProfileUpdate(BaseModel):
     full_name: Optional[str] = Field(None, max_length=150)
+
+
+class PublicUserResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    username: str
+    role: str
+    full_name: Optional[str] = None
+    created_at: datetime

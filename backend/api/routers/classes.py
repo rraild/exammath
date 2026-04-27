@@ -57,7 +57,6 @@ async def get_class_details(
     )
     if not is_member and current_user.role != "admin":
         raise HTTPException(403, "Нет доступа к этому классу")
-
     teacher: Optional[ClassMemberDetail] = None
     students: List[ClassMemberDetail] = []
 
