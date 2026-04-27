@@ -73,8 +73,9 @@ export function useSolutionEditor(): UseSolutionEditorReturn {
     try {
       const data = await solutionApi.uploadFile(currentId, file);
       setSolutionFiles((prev) => [...prev, { id: data.id, filename: data.filename }]);
-    } catch {
-      toast.error('Ошибка загрузки файла');
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { detail?: string } } };
+      toast.error(error.response?.data?.detail || 'Ошибка загрузки файла');
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -83,8 +84,26 @@ export function useSolutionEditor(): UseSolutionEditorReturn {
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const currentId = solutionIdRef.current;
-    if (!e.target.files?.[0] || !currentId) return;
-    await uploadFileBlob(currentId, e.target.files[0]);
+    const file = e.target.files?.[0];
+    if (!file || !currentId) return;
+
+    const validTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/gif',
+      'image/webp',
+      'image/bmp',
+      'text/plain',
+    ];
+    if (!validTypes.includes(file.type) && !file.name.endsWith('.txt')) {
+      toast.error(
+        'Формат файла не поддерживается. Загружайте только картинки или .txt',
+      );
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
+    await uploadFileBlob(currentId, file);
   };
 
   const triggerUpload = async (taskId: number, answer: string | null) => {
