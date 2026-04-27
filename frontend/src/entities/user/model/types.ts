@@ -3,6 +3,7 @@ export interface User {
   username: string;
   email: string;
   role: 'admin' | 'teacher' | 'student';
+  full_name?: string | null;
   created_at: string;
 }
 
@@ -39,4 +40,5 @@ export interface ClassMember {
   username: string;
   email: string;
   role: string;
+  full_name?: string | null;
 }

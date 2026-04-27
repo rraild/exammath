@@ -1,110 +1,102 @@
 'use client';
 
 import { useState } from 'react';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { useAuth } from '@/lib/auth-context';
 import { profileApi } from '@/entities/user/api/profile-api';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 
 interface AccountSettingsProps {
   onDeleteAccount: () => void;
 }
 
 export function AccountSettings({ onDeleteAccount }: AccountSettingsProps) {
-  const [showPasswordForm, setShowPasswordForm] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const { user } = useAuth();
+  const [fullName, setFullName] = useState(user?.full_name || '');
+
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [passwordError, setPasswordError] = useState('');
-  const [passwordSuccess, setPasswordSuccess] = useState('');
 
-  const handleChangePassword = async () => {
-    setPasswordError('');
-    setPasswordSuccess('');
+  const handleSaveProfile = async () => {
     try {
-      await profileApi.changePassword(oldPassword, newPassword);
-      setPasswordSuccess('Пароль успешно изменён');
-      setOldPassword('');
-      setNewPassword('');
-      setShowPasswordForm(false);
+      await profileApi.updateProfile({ full_name: fullName });
+      toast.success('ФИО успешно обновлено');
+      window.location.reload();
     } catch {
-      setPasswordError('Неверный текущий пароль');
+      toast.error('Ошибка при сохранении профиля');
     }
   };
 
-  const handleDeleteAccount = async () => {
-    await profileApi.deleteAccount();
-    onDeleteAccount();
+  const handleChangePassword = async () => {
+    if (!oldPassword || newPassword.length < 8) {
+      toast.error('Новый пароль должен быть не менее 8 символов');
+      return;
+    }
+    try {
+      await profileApi.changePassword({
+        old_password: oldPassword,
+        new_password: newPassword,
+      });
+      toast.success('Пароль успешно изменен');
+      setOldPassword('');
+      setNewPassword('');
+    } catch (e: unknown) {
+      const err = e as { response?: { data?: { detail?: string } } };
+      toast.error(err.response?.data?.detail || 'Ошибка при смене пароля');
+    }
   };
 
   return (
-    <>
-      <Card className="mb-8">
-        <CardHeader>
-          <h2 className="font-bold">Настройки аккаунта</h2>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <div>
-            <Button variant="outline" onClick={() => setShowPasswordForm((v) => !v)}>
-              Сменить пароль
-            </Button>
-            {showPasswordForm && (
-              <div className="mt-4 flex flex-col gap-2 max-w-xs">
-                {passwordError && (
-                  <p className="text-red-500 text-sm">{passwordError}</p>
-                )}
-                {passwordSuccess && (
-                  <p className="text-green-500 text-sm">{passwordSuccess}</p>
-                )}
-                <Input
-                  type="password"
-                  placeholder="Текущий пароль"
-                  value={oldPassword}
-                  onChange={(e) => setOldPassword(e.target.value)}
-                />
-                <Input
-                  type="password"
-                  placeholder="Новый пароль"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                />
-                <Button onClick={handleChangePassword}>Сохранить</Button>
-              </div>
-            )}
-          </div>
-
-          <div>
-            <Button
-              variant="outline"
-              className="text-red-600 hover:bg-red-50 hover:text-red-700"
-              onClick={() => setShowDeleteModal(true)}
-            >
-              Удалить аккаунт
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {showDeleteModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl p-6 flex flex-col gap-4 shadow-xl max-w-xs w-full">
-            <p className="font-semibold text-center">
-              Вы уверены, что хотите удалить аккаунт?
-            </p>
-            <p className="text-sm text-gray-500 text-center">
-              Это действие необратимо.
-            </p>
-            <div className="flex gap-3 justify-center">
-              <Button variant="outline" onClick={() => setShowDeleteModal(false)}>
-                Отмена
-              </Button>
-              <Button variant="destructive" onClick={handleDeleteAccount}>
-                Подтвердить
-              </Button>
-            </div>
+    <Card className="mb-8">
+      <CardHeader>
+        <h2 className="font-bold">Настройки профиля</h2>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-8">
+        <div className="flex flex-col gap-2 max-w-md">
+          <label className="text-sm font-medium">ФИО (для отображения в классе)</label>
+          <div className="flex gap-2">
+            <Input
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Иванов Иван Иванович"
+            />
+            <Button onClick={handleSaveProfile}>Сохранить</Button>
           </div>
         </div>
-      )}
-    </>
+
+        <div className="flex flex-col gap-2 max-w-md">
+          <label className="text-sm font-medium">Смена пароля</label>
+          <div className="flex flex-col gap-2">
+            <Input
+              type="password"
+              placeholder="Текущий пароль"
+              value={oldPassword}
+              onChange={(e) => setOldPassword(e.target.value)}
+            />
+            <Input
+              type="password"
+              placeholder="Новый пароль"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+            />
+            <Button
+              onClick={handleChangePassword}
+              className="w-fit"
+              variant="secondary"
+            >
+              Изменить пароль
+            </Button>
+          </div>
+        </div>
+
+        <div className="pt-4 border-t">
+          <Button variant="destructive" onClick={onDeleteAccount}>
+            Удалить аккаунт
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }

@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import { Toaster } from 'sonner';
-import './globals.css';
+import '@/app/globals.css';
 import { AuthProvider } from '@/lib/auth-context';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { CookieConsent } from '@/components/cookie-consent';
+import { YandexMetrika } from '@/components/yandex-metrika';
 
 const inter = Inter({ subsets: ['latin', 'cyrillic'] });
 
@@ -17,12 +18,16 @@ export const metadata: Metadata = {
   description:
     'Бесплатный банк заданий ЕГЭ по математике профильного уровня. Решайте задания из ФИПИ, проверяйте ответы, готовьтесь к экзамену.',
   keywords: [
-    'ЕГЭ',
-    'математика',
-    'профильный уровень',
+    'exammath',
+    'exam math',
+    'экзамен профильная математика',
     'задания ЕГЭ',
     'ФИПИ',
+    'ФИПИ задания ЕГЭ математика',
+    'ФИПИ задания ЕГЭ профильная математика',
     'подготовка к ЕГЭ',
+    'подготовка к математика ЕГЭ',
+    'подготовка к математика ЕГЭ',
   ],
   metadataBase: new URL('https://exammath.ru'),
   alternates: { canonical: '/' },
@@ -51,6 +56,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ru" className="font-sans">
       <body className={`${inter.className} flex flex-col min-h-screen`}>
+        <YandexMetrika />
         <AuthProvider>
           <Header />
           <main className="flex-1 bg-gray-50">{children}</main>

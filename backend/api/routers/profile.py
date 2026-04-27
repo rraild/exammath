@@ -3,7 +3,11 @@ from fastapi import APIRouter, HTTPException
 from backend.auth import hash_password, verify_password
 from backend.core.deps import CurrentUser, DbSession
 from backend.repositories.user_repo import UserRepository
-from backend.schemas.auth import ChangePasswordRequest, UserResponse
+from backend.schemas.auth import (
+    ChangePasswordRequest,
+    ProfileUpdate,
+    UserResponse,
+)
 from backend.schemas.stats import TypeStatItem, UserStatsResponse
 from backend.services.stats_service import StatsService
 
@@ -31,6 +35,17 @@ async def get_my_type_stats(
     current_user: CurrentUser, db: DbSession
 ) -> list[TypeStatItem]:
     return await get_stats_service(db).get_type_stats(current_user.id)
+
+
+@router.put("/me", response_model=UserResponse)
+async def update_my_profile(
+    data: ProfileUpdate, current_user: CurrentUser, db: DbSession
+) -> UserResponse:
+    if data.full_name is not None:
+        current_user.full_name = data.full_name
+    await db.commit()
+    await db.refresh(current_user)
+    return UserResponse.model_validate(current_user)
 
 
 @router.post("/change-password")

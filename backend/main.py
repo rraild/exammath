@@ -26,7 +26,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-app = FastAPI(title="ExamMath API", lifespan=lifespan)
+app = FastAPI(
+    title="ExamMath API", lifespan=lifespan, docs_url=None, redoc_url=None
+)
 
 app.add_middleware(
     CORSMiddleware,
