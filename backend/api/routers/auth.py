@@ -57,11 +57,11 @@ class LoginRequest(BaseModel):
 
 
 async def _verify_captcha(token: Optional[str]) -> None:
-    if token:
+    if IS_PROD or os.getenv("TURNSTILE_SECRET_KEY"):
+        if not token:
+            raise HTTPException(400, "Пожалуйста, пройдите проверку (нажмите галочку)")
         if not await verify_turnstile(token):
             raise HTTPException(400, "Капча не пройдена")
-    elif os.getenv("TURNSTILE_SECRET_KEY"):
-        raise HTTPException(400, "Требуется пройти капчу")
 
 
 @router.post("/register", response_model=UserResponse)
