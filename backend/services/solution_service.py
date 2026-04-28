@@ -158,16 +158,26 @@ class SolutionService:
 
         raw_bytes = await file.read()
         original_name = file.filename or "upload.jpg"
+        ext = os.path.splitext(original_name)[1].lower()
 
-        try:
-            compressed_bytes, compressed_name = compress_image(
-                raw_bytes, original_name
-            )
-        except ValueError as e:
-            raise HTTPException(413, str(e))
+        if ext == ".txt":
+            if len(raw_bytes) > 5 * 1024 * 1024:
+                raise HTTPException(
+                    413, "Текстовый файл слишком большой (макс 5 МБ)"
+                )
+            compressed_bytes = raw_bytes
+            unique_name = f"{uuid.uuid4()}.txt"
+        else:
+            try:
+                compressed_bytes, compressed_name = compress_image(
+                    raw_bytes, original_name
+                )
+                unique_name = (
+                    f"{uuid.uuid4()}{os.path.splitext(compressed_name)[1]}"
+                )
+            except ValueError as e:
+                raise HTTPException(400, str(e))
 
-        ext = os.path.splitext(compressed_name)[1]
-        unique_name = f"{uuid.uuid4()}{ext}"
         filepath = os.path.join(UPLOAD_DIR, unique_name)
 
         with open(filepath, "wb") as f:

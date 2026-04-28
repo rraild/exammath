@@ -22,6 +22,7 @@ class ClassMemberResponse(BaseModel):
     username: str
     email: str
     role: str
+    full_name: Optional[str] = None
 
 
 class ClassResponse(BaseModel):
@@ -33,3 +34,24 @@ class ClassResponse(BaseModel):
     created_by: int
     created_at: datetime
     members: list[ClassMemberResponse] = Field(default_factory=list)
+
+
+class ClassMemberDetail(BaseModel):
+    id: int
+    username: str
+    full_name: Optional[str] = None
+    role: str
+
+
+class ClassAssignmentResponse(BaseModel):
+    variant_id: int
+    title: str
+    assigned_at: datetime
+    deadline: Optional[datetime] = None
+
+
+class ClassDetailResponse(BaseModel):
+    id: int
+    name: str
+    members: list[ClassMemberDetail]
+    assignments: list[ClassAssignmentResponse]

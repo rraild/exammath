@@ -8,6 +8,20 @@ vi.mock('@/lib/auth-context', () => ({
   useAuth: () => mockUseAuth(),
 }));
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+  usePathname: () => '/admin',
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+vi.mock('@/lib/use-scroll', () => ({
+  useScroll: vi.fn(),
+}));
+
 vi.mock('@/app/admin/components/admin-tasks', () => ({
   default: () => <div data-testid="admin-tasks">AdminTasks</div>,
 }));

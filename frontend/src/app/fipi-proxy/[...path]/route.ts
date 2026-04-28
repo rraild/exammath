@@ -2,14 +2,19 @@ import { NextRequest, NextResponse } from 'next/server';
 import https from 'https';
 
 export async function GET(request: NextRequest) {
-  const targetUrl =
-    request.nextUrl.pathname.replace(/^\/fipi-proxy/, 'https://ege.fipi.ru') +
-    request.nextUrl.search;
+  const internalPath = request.nextUrl.pathname.replace(/^\/fipi-proxy/, '');
+
+  const targetUrl = new URL(internalPath, 'https://ege.fipi.ru');
+  targetUrl.search = request.nextUrl.search;
+
+  if (targetUrl.hostname !== 'ege.fipi.ru') {
+    return new NextResponse('Forbidden', { status: 403 });
+  }
 
   return new Promise<NextResponse>((resolve) => {
     https
       .get(
-        targetUrl,
+        targetUrl.href,
         {
           headers: {
             'User-Agent':
@@ -20,18 +25,14 @@ export async function GET(request: NextRequest) {
         },
         (res) => {
           const chunks: Buffer[] = [];
-
           res.on('data', (chunk) => chunks.push(chunk));
-
           res.on('end', () => {
             const buffer = Buffer.concat(chunks);
             const headers = new Headers();
-
             if (res.headers['content-type']) {
               headers.set('Content-Type', res.headers['content-type']);
             }
             headers.set('Cache-Control', 'public, max-age=31536000, immutable');
-
             resolve(
               new NextResponse(buffer, {
                 status: res.statusCode || 200,

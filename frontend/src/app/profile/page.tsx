@@ -9,6 +9,7 @@ import StatsChart from '@/components/stats-charts';
 import { StatsCards } from '@/features/profile/ui/stats-cards';
 import { HistoryList } from '@/features/profile/ui/history-list';
 import { AccountSettings } from '@/features/profile/ui/account-settings';
+import { ProfileClasses } from '@/features/profile/ui/profile-classes';
 import type { UserStats, TypeStatItem } from '@/entities/user/model/types';
 import type { HistoryItem } from '@/entities/user/api/profile-api';
 
@@ -47,6 +48,8 @@ export default function ProfilePage() {
     <div className="max-w-4xl mx-auto px-4 py-8">
       <h1 className="text-2xl font-bold mb-6">Личный кабинет</h1>
 
+      <AccountSettings onDeleteAccount={handleDeleteAccount} />
+
       <StatsCards user={user} stats={stats} />
 
       <Card className="mb-8">
@@ -58,7 +61,7 @@ export default function ProfilePage() {
         </CardContent>
       </Card>
 
-      <AccountSettings onDeleteAccount={handleDeleteAccount} />
+      <ProfileClasses />
 
       <HistoryList history={history} />
     </div>

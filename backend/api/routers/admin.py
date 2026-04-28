@@ -1,9 +1,12 @@
+import os
 from typing import Annotated, cast
 
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import func, select
 
+from backend.core.config import UPLOAD_DIR
 from backend.core.deps import AdminUser, DbSession
+from backend.domain.models.solution import Solution, SolutionFile
 from backend.domain.models.task import Task
 from backend.domain.models.user import User
 from backend.repositories.task_repo import TaskRepository
@@ -84,6 +87,34 @@ async def set_role(
         raise HTTPException(404, "Пользователь не найден")
     user.role = role
     await repo.save(user)
+    return {"ok": True}
+
+
+@router.delete("/users/{user_id}")
+async def delete_user(
+    user_id: int, current_user: AdminUser, db: DbSession
+) -> dict[str, bool]:
+    repo = UserRepository(db)
+    user = await repo.get_by_id(user_id)
+    if not user:
+        raise HTTPException(404, f"Пользователь с ID {user_id} не найден")
+
+    if user.id == current_user.id:
+        raise HTTPException(400, "Вы не можете удалить сами себя")
+
+    result = await db.execute(
+        select(SolutionFile.filepath)
+        .join(Solution)
+        .where(Solution.user_id == user_id)
+    )
+    filepaths = result.scalars().all()
+
+    for filename in filepaths:
+        path = os.path.join(UPLOAD_DIR, filename)
+        if os.path.exists(path):
+            os.remove(path)
+
+    await repo.delete(user)
     return {"ok": True}
 
 

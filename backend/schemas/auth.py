@@ -1,5 +1,6 @@
 from datetime import datetime
 import re
+from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -41,6 +42,7 @@ class UserResponse(BaseModel):
     username: str
     email: str
     role: str
+    full_name: Optional[str] = None
     created_at: datetime
 
 
@@ -57,3 +59,17 @@ class ChangePasswordRequest(BaseModel):
     @classmethod
     def validate_new_password(cls, v: str) -> str:
         return validate_password_strength(v)
+
+
+class ProfileUpdate(BaseModel):
+    full_name: Optional[str] = Field(None, max_length=150)
+
+
+class PublicUserResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    username: str
+    role: str
+    full_name: Optional[str] = None
+    created_at: datetime

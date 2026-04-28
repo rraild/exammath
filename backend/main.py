@@ -1,10 +1,14 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 import os
+from typing import Any, cast
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
 from backend.api.routers import (
     admin,
@@ -16,6 +20,7 @@ from backend.api.routers import (
     teacher,
     variants,
 )
+from backend.api.routers.auth import limiter
 from backend.core.config import CORS_ORIGINS, UPLOAD_DIR
 from backend.database import init_db
 
@@ -26,7 +31,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-app = FastAPI(title="ExamMath API", lifespan=lifespan)
+app = FastAPI(
+    title="ExamMath API", lifespan=lifespan, docs_url=None, redoc_url=None
+)
+
+app.state.limiter = limiter
+app.add_exception_handler(
+    RateLimitExceeded, cast(Any, _rate_limit_exceeded_handler)
+)
+app.add_middleware(SlowAPIMiddleware)
 
 app.add_middleware(
     CORSMiddleware,

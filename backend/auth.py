@@ -65,6 +65,7 @@ async def get_current_user(
     try:
         payload = decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         user_id = payload.get("sub")
+        token_version = payload.get("token_version")
         if user_id is None:
             raise credentials_exception
     except InvalidTokenError:
@@ -72,8 +73,12 @@ async def get_current_user(
 
     result = await db.execute(select(User).where(User.id == int(user_id)))
     user = result.scalar_one_or_none()
-    if user is None:
+
+    if user is None or (
+        token_version is not None and user.token_version != token_version
+    ):
         raise credentials_exception
+
     return user
 
 

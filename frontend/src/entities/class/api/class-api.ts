@@ -11,8 +11,32 @@ export interface ClassAddMember {
   role: string;
 }
 
+export interface ClassMemberDetail {
+  id: number;
+  username: string;
+  full_name?: string | null;
+  role: string;
+}
+
+export interface ClassAssignmentResponse {
+  variant_id: number;
+  title: string;
+  assigned_at: string;
+  deadline?: string | null;
+}
+
+export interface ClassDetailResponse {
+  id: number;
+  name: string;
+  members: ClassMemberDetail[];
+  assignments: ClassAssignmentResponse[];
+}
+
 export const classApi = {
   getList: () => http.get<SchoolClass[]>('/classes').then((r) => r.data),
+
+  getDetails: (classId: number) =>
+    http.get<ClassDetailResponse>(`/classes/${classId}/details`).then((r) => r.data),
 
   create: (data: ClassCreate) =>
     http.post<SchoolClass>('/classes', data).then((r) => r.data),

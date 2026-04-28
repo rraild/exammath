@@ -9,6 +9,8 @@ export interface VariantCreate {
   is_public: boolean;
 }
 
+export type VariantUpdate = Partial<VariantCreate>;
+
 export const variantApi = {
   getList: () => http.get<Variant[]>('/variants').then((r) => r.data),
 
@@ -16,6 +18,9 @@ export const variantApi = {
 
   create: (data: VariantCreate) =>
     http.post<Variant>('/variants', data).then((r) => r.data),
+
+  update: (id: number, data: VariantUpdate) =>
+    http.put<Variant>(`/variants/${id}`, data).then((r) => r.data),
 
   delete: (id: number) => http.delete(`/variants/${id}`).then((r) => r.data),
 

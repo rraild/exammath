@@ -9,6 +9,7 @@ from backend.schemas.variant import (
     VariantCreate,
     VariantResponse,
     VariantStudentSolutionResponse,
+    VariantUpdate,
 )
 from backend.services.variant_service import VariantService
 
@@ -65,9 +66,19 @@ async def get_variant_student_solutions(
     return await get_service(db).get_student_solutions(variant_id, student_id)
 
 
+@router.put("/{variant_id}", response_model=VariantResponse)
+async def update_variant(
+    variant_id: int,
+    data: VariantUpdate,
+    current_user: TeacherOrAdmin,
+    db: DbSession,
+) -> VariantResponse:
+    return await get_service(db).update(variant_id, data, current_user)
+
+
 @router.delete("/{variant_id}")
 async def delete_variant(
     variant_id: int, current_user: TeacherOrAdmin, db: DbSession
 ) -> dict[str, bool]:
-    await get_service(db).delete(variant_id)
+    await get_service(db).delete(variant_id, current_user)
     return {"ok": True}

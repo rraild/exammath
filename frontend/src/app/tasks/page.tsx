@@ -8,6 +8,7 @@ import { TaskCard } from '@/widgets/task-card/ui/task-card';
 import { TYPE_NAMES } from '@/shared/config/task-types';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { useScroll } from '@/lib/use-scroll';
 
 function TasksContent() {
   const router = useRouter();
@@ -17,7 +18,10 @@ function TasksContent() {
   const urlType = searchParams.get('type');
   const initialType = urlType ? Number(urlType) : null;
 
-  const [page, setPage] = useState(1);
+  const urlPage = searchParams.get('page');
+  const initialPage = urlPage ? Number(urlPage) : 1;
+
+  const [page, setPage] = useState(initialPage);
   const [searchInput, setSearchInput] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [taskType, setTaskType] = useState<number | null>(initialType);
@@ -32,12 +36,25 @@ function TasksContent() {
         task_type: taskType ?? undefined,
         search: appliedSearch || undefined,
       }),
-    { revalidateOnFocus: false },
+    { revalidateOnFocus: false, keepPreviousData: true },
   );
 
   const tasks = data?.tasks || [];
   const total = data?.total || 0;
   const pages = data?.pages || 1;
+
+  useScroll('tasks', !isLoading);
+
+  const updateUrl = (newPage: number, newType: number | null) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('page', newPage.toString());
+    if (newType !== null) {
+      params.set('type', newType.toString());
+    } else {
+      params.delete('type');
+    }
+    router.push(`${pathname}?${params.toString()}`);
+  };
 
   const handleSearch = () => {
     const trimmedSearch = searchInput.trim();
@@ -52,19 +69,18 @@ function TasksContent() {
     setErrorMsg(null);
     setPage(1);
     setAppliedSearch(trimmedSearch);
+    updateUrl(1, taskType);
   };
 
   const selectType = (t: number | null) => {
     setTaskType(t);
     setPage(1);
+    updateUrl(1, t);
+  };
 
-    const params = new URLSearchParams(searchParams.toString());
-    if (t !== null) {
-      params.set('type', t.toString());
-    } else {
-      params.delete('type');
-    }
-    router.push(`${pathname}?${params.toString()}`, { scroll: false });
+  const handlePageChange = (newPage: number) => {
+    setPage(newPage);
+    updateUrl(newPage, taskType);
   };
 
   return (
@@ -117,7 +133,11 @@ function TasksContent() {
               key={t}
               size="sm"
               variant={taskType === t ? 'default' : 'outline'}
-              className={taskType === t ? 'bg-purple-600' : 'border-dashed'}
+              className={
+                taskType === t
+                  ? 'bg-purple-600 hover:bg-purple-700 text-white'
+                  : 'border-dashed'
+              }
               onClick={() => selectType(t)}
               title={TYPE_NAMES[t]}
             >
@@ -131,7 +151,7 @@ function TasksContent() {
         Показано: <b>{tasks.length}</b> из {total}
       </p>
 
-      {isLoading ? (
+      {isLoading && !tasks.length ? (
         <div className="text-center py-10 text-gray-500">Загрузка заданий...</div>
       ) : (
         <>
@@ -144,7 +164,7 @@ function TasksContent() {
               <Button
                 variant="outline"
                 disabled={page <= 1}
-                onClick={() => setPage(page - 1)}
+                onClick={() => handlePageChange(page - 1)}
               >
                 ◀
               </Button>
@@ -154,7 +174,7 @@ function TasksContent() {
               <Button
                 variant="outline"
                 disabled={page >= pages}
-                onClick={() => setPage(page + 1)}
+                onClick={() => handlePageChange(page + 1)}
               >
                 ▶
               </Button>

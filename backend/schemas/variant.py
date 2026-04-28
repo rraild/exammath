@@ -15,6 +15,14 @@ class VariantCreate(BaseModel):
     is_public: bool = False
 
 
+class VariantUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    task_ids: Optional[list[int]] = None
+    class_id: Optional[int] = None
+    is_public: Optional[bool] = None
+
+
 class VariantResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

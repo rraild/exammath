@@ -79,13 +79,17 @@ def compress_image(file_bytes: bytes, filename: str) -> tuple[bytes, str]:
     ext = os.path.splitext(filename)[1].lower()
 
     if not _is_supported_image(ext):
-        return file_bytes, filename
+        raise ValueError(
+            "Формат файла не поддерживается. Разрешены только изображения."
+        )
 
     _validate_file_size(file_bytes)
 
     img = _open_image(file_bytes)
     if img is None:
-        return file_bytes, filename
+        raise ValueError(
+            "Не удалось обработать изображение. Возможно, файл поврежден."
+        )
 
     img = _prepare_mode(img, ext)
     img = _resize_if_needed(img)

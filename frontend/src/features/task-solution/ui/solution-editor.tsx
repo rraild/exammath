@@ -116,28 +116,38 @@ export function SolutionEditor({
       />
       {solutionFiles.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-3">
-          {solutionFiles.map((f) => (
-            <a
-              key={f.id}
-              href={`${API_BASE}/uploads/${f.filename}`}
-              target="_blank"
-              rel="noreferrer"
-              className="relative w-40 h-40 block cursor-pointer hover:opacity-80 transition-opacity"
-            >
-              <Image
-                src={`${API_BASE}/uploads/${f.filename}`}
-                alt="Файл решения"
-                fill
-                className="rounded border object-contain"
-              />
-            </a>
-          ))}
+          {solutionFiles.map((f) => {
+            const isTxt = f.filename.endsWith('.txt');
+            return (
+              <a
+                key={f.id}
+                href={`${API_BASE}/uploads/${f.filename}`}
+                target="_blank"
+                rel="noreferrer"
+                className="relative w-40 h-40 block cursor-pointer hover:opacity-80 transition-opacity border rounded flex items-center justify-center bg-white"
+              >
+                {isTxt ? (
+                  <div className="text-center text-gray-600">
+                    <p className="text-4xl mb-2">📄</p>
+                    <p className="text-xs break-all px-2 font-medium">Текстовый файл</p>
+                  </div>
+                ) : (
+                  <Image
+                    src={`${API_BASE}/uploads/${f.filename}`}
+                    alt="Файл решения"
+                    fill
+                    className="rounded object-contain"
+                  />
+                )}
+              </a>
+            );
+          })}
         </div>
       )}
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept="image/*,.txt"
         className="hidden"
         onChange={handleFileChange}
       />

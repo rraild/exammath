@@ -11,9 +11,11 @@ import { useState } from 'react';
 interface VariantListProps {
   variants: Variant[];
   classes: SchoolClass[];
+  onDelete?: (id: number) => void;
+  onEdit?: (variant: Variant) => void;
 }
 
-export function VariantList({ variants, classes }: VariantListProps) {
+export function VariantList({ variants, classes, onDelete, onEdit }: VariantListProps) {
   const router = useRouter();
   const [expandedVariant, setExpandedVariant] = useState<number | null>(null);
 
@@ -30,13 +32,13 @@ export function VariantList({ variants, classes }: VariantListProps) {
 
         return (
           <Card key={v.id}>
-            <CardContent className="pt-4 flex items-start justify-between">
+            <CardContent className="pt-4 flex items-start justify-between flex-wrap gap-4">
               <div>
-                <p className="font-semibold">{v.title}</p>
+                <p className="font-semibold text-lg">{v.title}</p>
                 {v.description && (
-                  <p className="text-sm text-gray-500">{v.description}</p>
+                  <p className="text-sm text-gray-500 mt-1">{v.description}</p>
                 )}
-                <div className="flex gap-2 mt-2">
+                <div className="flex gap-2 mt-3 flex-wrap">
                   {v.is_public && <Badge variant="secondary">Публичный</Badge>}
                   {v.class_id && (
                     <Badge variant="outline">
@@ -46,10 +48,10 @@ export function VariantList({ variants, classes }: VariantListProps) {
                   <Badge variant="outline">{v.tasks.length} заданий</Badge>
                 </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2 flex-wrap">
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="default"
                   onClick={() => {
                     if (v.id) router.push(`/variants/${v.id}`);
                   }}
@@ -59,33 +61,52 @@ export function VariantList({ variants, classes }: VariantListProps) {
                 {students.length > 0 && (
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     onClick={() => setExpandedVariant(isExpanded ? null : v.id)}
                   >
-                    Ответы учеников
+                    Ответы
+                  </Button>
+                )}
+                {onEdit && (
+                  <Button size="sm" variant="outline" onClick={() => onEdit(v)}>
+                    Изменить
+                  </Button>
+                )}
+                {onDelete && v.id && (
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => {
+                      if (confirm('Точно удалить этот вариант?')) {
+                        onDelete(v.id!);
+                      }
+                    }}
+                  >
+                    Удалить
                   </Button>
                 )}
               </div>
             </CardContent>
             {isExpanded && students.length > 0 && (
-              <CardContent className="pt-0 pb-4">
-                <p className="text-xs text-gray-500 mb-2">Выберите ученика:</p>
+              <CardContent className="pt-0 pb-4 border-t mt-4">
+                <p className="text-xs text-gray-500 mb-3 pt-3">
+                  Просмотр решений учеников:
+                </p>
                 <div className="flex flex-wrap gap-2">
                   {students.map((s) => (
                     <Button
                       key={s.user_id}
                       size="sm"
-                      variant="ghost"
+                      variant="outline"
+                      className="bg-gray-50"
                       onClick={() => {
                         const sId = Number(s.user_id);
                         if (v.id && !isNaN(sId)) {
                           router.push(`/variants/${v.id}/student/${sId}`);
-                        } else {
-                          alert(`Ошибка: id варианта=${v.id}, id ученика=${s.user_id}`);
                         }
                       }}
                     >
-                      {s.username} (ID: {s.user_id ?? 'MISSING'})
+                      {s.full_name || s.username}
                     </Button>
                   ))}
                 </div>
