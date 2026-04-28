@@ -7,6 +7,7 @@ import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { CookieConsent } from '@/components/cookie-consent';
 import { YandexMetrika } from '@/components/yandex-metrika';
+import { SEO_KEYWORDS } from '@/shared/config/seo-keywords';
 
 const inter = Inter({ subsets: ['latin', 'cyrillic'] });
 
@@ -17,18 +18,7 @@ export const metadata: Metadata = {
   },
   description:
     'Бесплатный банк заданий ЕГЭ по математике профильного уровня. Решайте задания из ФИПИ, проверяйте ответы, готовьтесь к экзамену.',
-  keywords: [
-    'exammath',
-    'exam math',
-    'экзамен профильная математика',
-    'задания ЕГЭ',
-    'ФИПИ',
-    'ФИПИ задания ЕГЭ математика',
-    'ФИПИ задания ЕГЭ профильная математика',
-    'подготовка к ЕГЭ',
-    'подготовка к математика ЕГЭ',
-    'подготовка к математика ЕГЭ',
-  ],
+  keywords: SEO_KEYWORDS,
   metadataBase: new URL('https://exammath.ru'),
   alternates: { canonical: '/' },
   icons: {
