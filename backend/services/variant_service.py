@@ -10,6 +10,7 @@ from backend.schemas.variant import (
     VariantCreate,
     VariantResponse,
     VariantStudentSolutionResponse,
+    VariantUpdate,
 )
 
 
@@ -125,6 +126,42 @@ class VariantService:
                     )
                 )
         return responses
+
+    async def update(
+        self, variant_id: int, data: VariantUpdate, current_user: User
+    ) -> VariantResponse:
+        variant = await self._variants.get_by_id(variant_id)
+        if not variant:
+            raise HTTPException(404, "Вариант не найден")
+
+        if (
+            current_user.role != "admin"
+            and variant.created_by != current_user.id
+        ):
+            raise HTTPException(
+                403, "Вы не можете редактировать чужой вариант"
+            )
+
+        if data.task_ids is not None:
+            task_map = await self._tasks.get_many_by_ids(data.task_ids)
+            missing = [tid for tid in data.task_ids if tid not in task_map]
+            if missing:
+                raise HTTPException(400, f"Задания не найдены: {missing}")
+
+        await self._variants.update(
+            variant,
+            title=data.title,
+            description=data.description,
+            class_id=data.class_id,
+            is_public=data.is_public,
+            task_ids=data.task_ids,
+        )
+
+        refreshed_variant = await self._variants.get_by_id(variant_id)
+        if not refreshed_variant:
+            raise HTTPException(404, "Вариант не найден после обновления")
+
+        return await self._hydrate_one(refreshed_variant)
 
     async def delete(self, variant_id: int, current_user: User) -> None:
         variant = await self._variants.get_by_id(variant_id)

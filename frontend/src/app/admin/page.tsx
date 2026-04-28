@@ -1,8 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { Button } from '@/components/ui/button';
+import { useRouter, useSearchParams, usePathname } from 'next/navigation';
+import { useScroll } from '@/lib/use-scroll';
 import AdminTasks from './components/admin-tasks';
 import AdminUsers from './components/admin-users';
 import AdminVariants from './components/admin-variants';
@@ -19,9 +21,17 @@ const TABS: [AdminTab, string][] = [
   ['stats', '📊 Статистика'],
 ];
 
-export default function AdminPage() {
+function AdminPanelContent() {
   const { user } = useAuth();
-  const [tab, setTab] = useState<AdminTab>('tasks');
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const urlTab = searchParams.get('tab') as AdminTab | null;
+  const isValidTab = urlTab && TABS.some((t) => t[0] === urlTab);
+  const [tab, setTab] = useState<AdminTab>(isValidTab ? urlTab : 'tasks');
+
+  useScroll('admin', true);
 
   if (!user || user.role !== 'admin') {
     return (
@@ -30,6 +40,13 @@ export default function AdminPage() {
       </div>
     );
   }
+
+  const handleTabChange = (newTab: AdminTab) => {
+    setTab(newTab);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('tab', newTab);
+    router.push(`${pathname}?${params.toString()}`);
+  };
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
@@ -40,7 +57,7 @@ export default function AdminPage() {
             key={key}
             size="sm"
             variant={tab === key ? 'default' : 'outline'}
-            onClick={() => setTab(key)}
+            onClick={() => handleTabChange(key)}
           >
             {label}
           </Button>
@@ -52,5 +69,15 @@ export default function AdminPage() {
       {tab === 'classes' && <AdminClasses />}
       {tab === 'stats' && <AdminStats />}
     </div>
+  );
+}
+
+export default function AdminPage() {
+  return (
+    <Suspense
+      fallback={<div className="text-center py-20 text-gray-500">Загрузка...</div>}
+    >
+      <AdminPanelContent />
+    </Suspense>
   );
 }

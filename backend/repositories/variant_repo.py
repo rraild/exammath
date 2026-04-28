@@ -84,6 +84,42 @@ class VariantRepository:
         await self._db.refresh(variant)
         return variant
 
+    async def update(
+        self,
+        variant: Variant,
+        title: str | None = None,
+        description: str | None = None,
+        class_id: int | None = None,
+        is_public: bool | None = None,
+        task_ids: list[int] | None = None,
+    ) -> Variant:
+        if title is not None:
+            variant.title = title
+        if description is not None:
+            variant.description = description
+        if class_id is not None:
+            variant.class_id = class_id
+        if is_public is not None:
+            variant.is_public = is_public
+
+        if task_ids is not None:
+            items_result = await self._db.execute(
+                select(VariantItem).where(VariantItem.variant_id == variant.id)
+            )
+            for item in items_result.scalars().all():
+                await self._db.delete(item)
+
+            for i, task_id in enumerate(task_ids):
+                self._db.add(
+                    VariantItem(
+                        variant_id=variant.id, task_id=task_id, position=i
+                    )
+                )
+
+        await self._db.commit()
+        await self._db.refresh(variant)
+        return variant
+
     async def delete(self, variant: Variant) -> None:
         items_result = await self._db.execute(
             select(VariantItem).where(VariantItem.variant_id == variant.id)

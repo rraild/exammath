@@ -1,60 +1,77 @@
-import { useEffect, useState } from 'react';
-import { variantApi, type VariantCreate } from '@/entities/variant/api/variant-api';
-import type { Variant } from '@/entities/variant/model/types';
-import type { SchoolClass } from '@/entities/user/model/types';
+import { useState } from 'react';
+import useSWR from 'swr';
+import { variantApi } from '@/entities/variant/api/variant-api';
+import { classApi } from '@/entities/class/api/class-api';
+import type { VariantCreate, VariantUpdate } from '@/entities/variant/api/variant-api';
 
-interface UseVariantManagementReturn {
-  variants: Variant[];
-  classes: SchoolClass[];
-  loading: boolean;
-  createMsg: string;
-  createLoading: boolean;
-  create: (data: VariantCreate) => Promise<boolean>;
-  reload: () => void;
-}
-
-export function useVariantManagement(): UseVariantManagementReturn {
-  const [variants, setVariants] = useState<Variant[]>([]);
-  const [classes, setClasses] = useState<SchoolClass[]>([]);
-  const [loading, setLoading] = useState(true);
+export function useVariantManagement(isTeacherEndpoint = false) {
   const [createMsg, setCreateMsg] = useState('');
   const [createLoading, setCreateLoading] = useState(false);
 
-  const load = () => {
-    setLoading(true);
-    Promise.all([
-      variantApi.getTeacherVariants(),
-      import('@/shared/api/http').then(({ default: http }) =>
-        http.get<SchoolClass[]>('/teacher/classes').then((r) => r.data),
-      ),
-    ])
-      .then(([v, c]) => {
-        setVariants(v);
-        setClasses(c);
-      })
-      .finally(() => setLoading(false));
-  };
+  const variantsKey = isTeacherEndpoint ? 'teacher-variants' : 'admin-variants';
 
-  useEffect(() => {
-    load();
-  }, []);
+  const { data: variants, mutate: mutateVariants } = useSWR(
+    variantsKey,
+    isTeacherEndpoint ? variantApi.getTeacherVariants : variantApi.getList,
+  );
 
-  const create = async (data: VariantCreate): Promise<boolean> => {
+  const { data: classes } = useSWR('classes', classApi.getList);
+
+  const handleCreate = async (data: VariantCreate) => {
     setCreateLoading(true);
     setCreateMsg('');
     try {
-      const created = await variantApi.createTeacherVariant(data);
-      setVariants((prev) => [created, ...prev]);
-      setCreateMsg('Вариант создан успешно');
+      if (isTeacherEndpoint) {
+        await variantApi.createTeacherVariant(data);
+      } else {
+        await variantApi.create(data);
+      }
+      setCreateMsg('Вариант успешно создан');
+      mutateVariants();
       return true;
     } catch (e: unknown) {
       const err = e as { response?: { data?: { detail?: string } } };
-      setCreateMsg(err?.response?.data?.detail ?? 'Ошибка при создании');
+      setCreateMsg(err.response?.data?.detail || 'Ошибка создания');
       return false;
     } finally {
       setCreateLoading(false);
     }
   };
 
-  return { variants, classes, loading, createMsg, createLoading, create, reload: load };
+  const handleUpdate = async (id: number, data: VariantUpdate) => {
+    setCreateLoading(true);
+    setCreateMsg('');
+    try {
+      await variantApi.update(id, data);
+      setCreateMsg('Вариант успешно обновлен');
+      mutateVariants();
+      return true;
+    } catch (e: unknown) {
+      const err = e as { response?: { data?: { detail?: string } } };
+      setCreateMsg(err.response?.data?.detail || 'Ошибка обновления');
+      return false;
+    } finally {
+      setCreateLoading(false);
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    try {
+      await variantApi.delete(id);
+      mutateVariants();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  return {
+    variants: variants || [],
+    classes: classes || [],
+    createMsg,
+    createLoading,
+    handleCreate,
+    handleUpdate,
+    handleDelete,
+  };
 }

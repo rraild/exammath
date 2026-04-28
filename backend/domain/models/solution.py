@@ -44,7 +44,10 @@ class Solution(Base):
         "Task", back_populates="solutions", lazy="selectin"
     )
     files: Mapped[list[SolutionFile]] = relationship(
-        "SolutionFile", back_populates="solution", lazy="selectin"
+        "SolutionFile",
+        back_populates="solution",
+        lazy="selectin",
+        cascade="all, delete-orphan",
     )
 
 
