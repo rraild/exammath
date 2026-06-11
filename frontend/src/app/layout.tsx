@@ -7,6 +7,7 @@ import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { CookieConsent } from '@/components/cookie-consent';
 import { YandexMetrika } from '@/components/yandex-metrika';
+import { GoogleAnalytics } from '@/components/google-analytics';
 import { SEO_KEYWORDS } from '@/shared/config/seo-keywords';
 
 const inter = Inter({ subsets: ['latin', 'cyrillic'] });
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ru" className="font-sans">
       <body className={`${inter.className} flex flex-col min-h-screen`}>
         <YandexMetrika />
+        <GoogleAnalytics />
         <AuthProvider>
           <Header />
           <main className="flex-1 bg-gray-50">{children}</main>

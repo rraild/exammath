@@ -63,7 +63,6 @@ export function useTaskRating(
       setDislikes(res.dislikes);
       setUserVote(res.user_vote as 'like' | 'dislike' | null);
     } catch {
-      // Откат при ошибке
       setUserVote(prevVote);
       setLikes(prevLikes);
       setDislikes(prevDislikes);

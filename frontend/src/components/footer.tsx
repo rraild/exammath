@@ -15,14 +15,14 @@ export function Footer() {
         <div className="text-center order-1 md:order-2">
           <p className="text-sm">Разработано учеником школы 1576</p>
           <p className="text-xs mt-1">
-            без поддержки{' '}
+            при поддержке эксперта ЕГЭ по информатике{' '}
             <Link
               href="https://examinf.ru"
               target="_blank"
               rel="noopener noreferrer"
               className="text-gray-300 hover:text-white underline transition"
             >
-              examinf.ru
+              Талачева Зарифа Рафаэльевича
             </Link>
           </p>
         </div>
