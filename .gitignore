@@ -8,3 +8,4 @@ nginx/certs
 .vscode
 uploads
 .idea
+.DS_Store

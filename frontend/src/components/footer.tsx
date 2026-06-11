@@ -29,7 +29,7 @@ export function Footer() {
 
         <div className="order-3 flex justify-center md:justify-end md:w-32">
           <Link
-            href="https://github.com/Vovadm/exammath.ru"
+            href="https://github.com/rraild/exammath"
             target="_blank"
             rel="noopener noreferrer"
             className="opacity-70 hover:opacity-100 transition"
