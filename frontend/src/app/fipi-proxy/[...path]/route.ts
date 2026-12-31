@@ -1,50 +1,64 @@
-import { NextRequest, NextResponse } from 'next/server';
-import https from 'https';
+import type { NextRequest } from 'next/server';
+
+const ORIGIN = 'https://ege.fipi.ru';
+const MAX_BYTES = 5 * 1024 * 1024;
+const IMAGES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+  'image/svg+xml',
+  'image/bmp',
+]);
 
 export async function GET(request: NextRequest) {
-  const internalPath = request.nextUrl.pathname.replace(/^\/fipi-proxy/, '');
-
-  const targetUrl = new URL(internalPath, 'https://ege.fipi.ru');
-  targetUrl.search = request.nextUrl.search;
-
-  if (targetUrl.hostname !== 'ege.fipi.ru') {
-    return new NextResponse('Forbidden', { status: 403 });
+  const path = request.nextUrl.pathname.slice('/fipi-proxy'.length);
+  if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) {
+    return new Response(null, { status: 400 });
   }
+  const url = new URL(path, ORIGIN);
+  url.search = request.nextUrl.search;
+  if (url.origin !== ORIGIN) return new Response(null, { status: 403 });
 
-  return new Promise<NextResponse>((resolve) => {
-    https
-      .get(
-        targetUrl.href,
-        {
-          headers: {
-            'User-Agent':
-              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
-          },
-          rejectUnauthorized: false,
-        },
-        (res) => {
-          const chunks: Buffer[] = [];
-          res.on('data', (chunk) => chunks.push(chunk));
-          res.on('end', () => {
-            const buffer = Buffer.concat(chunks);
-            const headers = new Headers();
-            if (res.headers['content-type']) {
-              headers.set('Content-Type', res.headers['content-type']);
-            }
-            headers.set('Cache-Control', 'public, max-age=31536000, immutable');
-            resolve(
-              new NextResponse(buffer, {
-                status: res.statusCode || 200,
-                headers,
-              }),
-            );
-          });
-        },
-      )
-      .on('error', (err) => {
-        console.error('FIPI Proxy Error:', err);
-        resolve(new NextResponse('Proxy Error', { status: 500 }));
-      });
-  });
+  try {
+    const response = await fetch(url, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(8000),
+      cache: 'no-store',
+      headers: { Accept: 'image/*' },
+    });
+    const type = response.headers
+      .get('content-type')
+      ?.split(';')[0]
+      .trim()
+      .toLowerCase();
+    if (!response.ok || !response.body || !type || !IMAGES.has(type)) {
+      await response.body?.cancel();
+      return new Response(null, { status: response.status === 404 ? 404 : 502 });
+    }
+
+    const reader = response.body.getReader();
+    const chunks: Uint8Array<ArrayBuffer>[] = [];
+    let size = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BYTES) {
+        await reader.cancel();
+        return new Response(null, { status: 413 });
+      }
+      chunks.push(new Uint8Array(value));
+    }
+    return new Response(new Blob(chunks, { type }), {
+      headers: {
+        'Cache-Control': 'public, max-age=86400',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  } catch {
+    return new Response(null, { status: 502 });
+  }
 }

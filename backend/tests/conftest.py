@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import asyncio
 from collections.abc import AsyncGenerator
+import os
 from typing import Any, cast
 
 from faker import Faker
@@ -10,10 +10,16 @@ import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
-    async_sessionmaker,
     create_async_engine,
 )
 
+# Set configuration before importing the application. Never use a local .env database.
+os.environ.update(
+    ENV="development",
+    UPLOAD_DIR="uploads",
+    DATABASE_URL="mysql+aiomysql://test@localhost/exammath_test",
+    TURNSTILE_SECRET_KEY="",
+)
 from backend.api.routers.auth import limiter
 from backend.auth import create_access_token, hash_password
 from backend.database import Base, get_db
@@ -25,31 +31,18 @@ fake = Faker("ru_RU")
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
 
 engine = create_async_engine(TEST_DATABASE_URL, echo=False)
-TestSession = async_sessionmaker(
-    engine, class_=AsyncSession, expire_on_commit=False
-)
-
-
-@pytest.fixture(scope="session")
-def event_loop():
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    yield loop
-    pending = asyncio.all_tasks(loop)
-    for task in pending:
-        task.cancel()
-    loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
-    loop.close()
 
 
 @pytest.fixture(autouse=True)
-def disable_turnstile(monkeypatch):
-    monkeypatch.delenv("TURNSTILE_SECRET_KEY", raising=False)
+def upload_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "uploads").mkdir()
 
 
-@pytest_asyncio.fixture(scope="session", autouse=True)
+@pytest_asyncio.fixture(scope="session", loop_scope="session", autouse=True)
 async def _create_tables():
     async with engine.begin() as conn:
+        await conn.exec_driver_sql("PRAGMA foreign_keys=ON")
         await conn.run_sync(Base.metadata.create_all)
     yield
     async with engine.begin() as conn:
@@ -61,7 +54,14 @@ async def _create_tables():
 async def db_session() -> AsyncGenerator[AsyncSession, None]:
     async with engine.connect() as conn:
         trans = await conn.begin()
-        session = AsyncSession(bind=conn, expire_on_commit=False)
+        # SQLite defers BEGIN until the first write. Keep savepoints inside
+        # a real transaction so request rollbacks do not discard test data.
+        await conn.exec_driver_sql("BEGIN")
+        session = AsyncSession(
+            bind=conn,
+            expire_on_commit=False,
+            join_transaction_mode="create_savepoint",
+        )
         try:
             yield session
         finally:
@@ -154,3 +154,18 @@ def auth_headers(token: str) -> dict[str, str]:
 def reset_rate_limiter():
     """Сбрасывает счетчики slowapi перед каждым тестом."""
     limiter.reset()
+
+
+@pytest_asyncio.fixture
+async def classroom(db_session, admin, student, teacher):
+    from backend.domain.models import ClassMember, SchoolClass
+
+    group = SchoolClass(name="11А", created_by=admin[0].id)
+    db_session.add(group)
+    await db_session.flush()
+    for user, _ in (teacher, student):
+        db_session.add(
+            ClassMember(class_id=group.id, user_id=user.id, role=user.role)
+        )
+    await db_session.flush()
+    return group

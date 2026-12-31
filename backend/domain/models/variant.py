@@ -39,9 +39,9 @@ class Variant(Base):
         order_by="VariantItem.position",
         lazy="selectin",
     )
-    creator: Mapped[User] = relationship("User", lazy="selectin")
+    creator: Mapped[User] = relationship("User", lazy="raise")
     school_class: Mapped[SchoolClass | None] = relationship(
-        "SchoolClass", lazy="selectin"
+        "SchoolClass", lazy="raise"
     )
 
 
@@ -63,6 +63,6 @@ class VariantItem(Base):
     position: Mapped[int] = mapped_column(Integer, default=0)
 
     variant: Mapped[Variant] = relationship(
-        "Variant", back_populates="items", lazy="selectin"
+        "Variant", back_populates="items", lazy="raise"
     )
-    task: Mapped[Task] = relationship("Task", lazy="selectin")
+    task: Mapped[Task] = relationship("Task", lazy="raise")

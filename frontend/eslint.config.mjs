@@ -8,7 +8,7 @@ import globals from 'globals';
 
 const eslintConfig = [
   {
-    ignores: ['.next/**', 'node_modules/**', 'dist/**', 'build/**', 'src/__tests__/**'],
+    ignores: ['.next/**', 'node_modules/**', 'dist/**', 'build/**', 'coverage/**', 'playwright-report/**', 'test-results/**', 'next-env.d.ts'],
   },
   js.configs.recommended,
   {

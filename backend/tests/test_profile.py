@@ -174,8 +174,8 @@ class TestUserHistory:
         )
         assert resp.status_code == 403
 
-    async def test_teacher_can_view_any_history(
-        self, client, teacher, student, db_session
+    async def test_teacher_can_view_class_history(
+        self, client, teacher, student, db_session, classroom
     ):
         student_user, student_token = student
         _, teacher_token = teacher

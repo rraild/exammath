@@ -34,11 +34,9 @@ export function TaskCard({ task, index }: TaskCardProps) {
       .getMy(task.id)
       .then((solutions) => {
         editor.loadFromSolution(solutions);
-        if (solutions[0]) {
-          if (solutions[0].answer) setInitialAnswer(solutions[0].answer);
-          if (solutions[0].is_correct !== undefined)
-            setInitialCorrect(solutions[0].is_correct);
-        }
+        const attempt = solutions.find((solution) => solution.is_correct != null);
+        setInitialAnswer(attempt?.answer ?? '');
+        setInitialCorrect(attempt?.is_correct ?? null);
       })
       .catch(() => {});
   }, [user, task.id]);

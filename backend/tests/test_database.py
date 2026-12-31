@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from backend.database import Base
@@ -34,10 +35,11 @@ class TestDatabaseSession:
 
         sm = async_sessionmaker(engine, class_=AsyncSession)
         async with sm() as session:
-            assert not session.is_active or True
+            assert await session.scalar(text("SELECT 1")) == 1
 
         async with sm() as session2:
-            assert session2 is not None
+            assert session2 is not session
+            assert not session.in_transaction()
 
         await engine.dispose()
 

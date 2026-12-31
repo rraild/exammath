@@ -1,13 +1,39 @@
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.domain.models.class_ import ClassMember, SchoolClass
 from backend.domain.models.user import User
+from backend.domain.models.variant import Variant
+from backend.schemas.class_ import ClassAssignmentResponse
 
 
 class ClassRepository:
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
+
+    async def assignments(
+        self, class_ids: list[int]
+    ) -> dict[int, list[ClassAssignmentResponse]]:
+        grouped: dict[int, list[ClassAssignmentResponse]] = {}
+        if not class_ids:
+            return grouped
+        rows = await self._db.execute(
+            select(
+                Variant.class_id, Variant.id, Variant.title, Variant.created_at
+            )
+            .where(Variant.class_id.in_(class_ids))
+            .order_by(Variant.created_at.desc(), Variant.id.desc())
+        )
+        for class_id, variant_id, title, created_at in rows:
+            if class_id is not None:
+                grouped.setdefault(class_id, []).append(
+                    ClassAssignmentResponse(
+                        variant_id=variant_id,
+                        title=title,
+                        created_at=created_at,
+                    )
+                )
+        return grouped
 
     async def get_by_id(self, class_id: int) -> SchoolClass | None:
         result = await self._db.execute(
@@ -54,6 +80,24 @@ class ClassRepository:
         )
         return result.scalar_one_or_none()
 
+    async def student_ids(
+        self, teacher_id: int, class_id: int | None = None
+    ) -> list[int]:
+        classes = select(ClassMember.class_id).where(
+            ClassMember.user_id == teacher_id, ClassMember.role == "teacher"
+        )
+        if class_id is not None:
+            classes = classes.where(ClassMember.class_id == class_id)
+        students = (
+            select(ClassMember.user_id)
+            .distinct()
+            .where(
+                ClassMember.class_id.in_(classes),
+                ClassMember.role == "student",
+            )
+        )
+        return list(await self._db.scalars(students))
+
     async def get_students_in_class(self, class_id: int) -> list[User]:
         result = await self._db.execute(
             select(User)
@@ -89,10 +133,10 @@ class ClassRepository:
         await self._db.commit()
 
     async def delete(self, sc: SchoolClass) -> None:
-        members_result = await self._db.execute(
-            select(ClassMember).where(ClassMember.class_id == sc.id)
+        await self._db.execute(
+            update(Variant)
+            .where(Variant.class_id == sc.id)
+            .values(class_id=None)
         )
-        for m in members_result.scalars().all():
-            await self._db.delete(m)
         await self._db.delete(sc)
         await self._db.commit()

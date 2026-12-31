@@ -1,20 +1,25 @@
 from datetime import datetime, timezone
 import os
+from pathlib import Path
 import uuid
 
 from fastapi import HTTPException, UploadFile
+from starlette.concurrency import run_in_threadpool
 
 from backend.core.config import UPLOAD_DIR
-from backend.image_utils import compress_image
+from backend.domain.models.solution import Solution
+from backend.domain.models.task import Task
+from backend.image_utils import MAX_FILE_SIZE_MB, compress_image
 from backend.repositories.solution_repo import SolutionRepository
 from backend.repositories.task_repo import TaskRepository
 from backend.repositories.user_repo import UserRepository
 from backend.schemas.solution import (
     CheckAnswerResponse,
     SolutionCreate,
-    SolutionFileResponse,
     SolutionResponse,
+    UploadResponse,
 )
+from backend.services.attachments import remove_files
 
 
 class SolutionService:
@@ -36,8 +41,12 @@ class SolutionService:
             == expected.strip().replace(",", ".").lower()
         )
 
-    async def _update_task_stats(
-        self, task, correct: bool, is_first_try: bool, has_solved_before: bool
+    def _update_task_stats(
+        self,
+        task: Task,
+        correct: bool,
+        is_first_try: bool,
+        has_solved_before: bool,
     ) -> None:
         if is_first_try:
             task.total_attempts += 1
@@ -89,24 +98,19 @@ class SolutionService:
         existing_solutions = await self._solutions.get_user_task_solutions(
             user_id, task_id
         )
-        is_first_try = len(existing_solutions) == 0
+        is_first_try = not any(
+            s.is_correct is not None for s in existing_solutions
+        )
         has_solved_before = any(s.is_correct for s in existing_solutions)
 
-        # Выполняем обновления статистики в сессии
-        await self._update_task_stats(
-            task, correct, is_first_try, has_solved_before
-        )
+        self._update_task_stats(task, correct, is_first_try, has_solved_before)
         await self._update_user_stats(
             user_id, correct, has_solved_before, task.task_type
         )
 
-        # Создаем решение (без финального коммита)
         await self._solutions.create(
             user_id=user_id, task_id=task_id, answer=answer, is_correct=correct
         )
-
-        # ДЕЛАЕМ ЕДИНСТВЕННЫЙ COMMIT ДЛЯ ВСЕХ ОПЕРАЦИЙ
-        await self._tasks._db.commit()
 
         return CheckAnswerResponse(
             correct=correct,
@@ -145,79 +149,68 @@ class SolutionService:
         )
         return [self._to_response(s) for s in solutions]
 
-    async def get_all_for_task(self, task_id: int) -> list[SolutionResponse]:
-        solutions = await self._solutions.get_all_for_task(task_id)
+    async def get_all_for_task(
+        self, task_id: int, students: list[int] | None
+    ) -> list[SolutionResponse]:
+        solutions = await self._solutions.get_all_for_task(task_id, students)
         return [self._to_response(s) for s in solutions]
 
     async def upload_file(
         self, solution_id: int, user_id: int, file: UploadFile
-    ) -> dict:
+    ) -> UploadResponse:
         solution = await self._solutions.get_by_id(solution_id)
         if not solution or solution.user_id != user_id:
             raise HTTPException(404, "Решение не найдено")
 
-        raw_bytes = await file.read()
-        original_name = file.filename or "upload.jpg"
-        ext = os.path.splitext(original_name)[1].lower()
+        original_name = file.filename or ""
+        if (
+            not original_name.strip()
+            or len(original_name) > 255
+            or "/" in original_name
+            or "\\" in original_name
+        ):
+            raise HTTPException(400, "Недопустимое имя файла")
+        ext = Path(original_name).suffix.lower()
+        limit = (5 if ext == ".txt" else MAX_FILE_SIZE_MB) * 1024 * 1024
+        raw_bytes = await file.read(limit + 1)
+        if len(raw_bytes) > limit:
+            raise HTTPException(413, "Файл слишком большой")
 
         if ext == ".txt":
-            if len(raw_bytes) > 5 * 1024 * 1024:
-                raise HTTPException(
-                    413, "Текстовый файл слишком большой (макс 5 МБ)"
-                )
             compressed_bytes = raw_bytes
             unique_name = f"{uuid.uuid4()}.txt"
         else:
             try:
-                compressed_bytes, compressed_name = compress_image(
-                    raw_bytes, original_name
+                compressed_bytes, compressed_name = await run_in_threadpool(
+                    compress_image, raw_bytes, original_name
                 )
                 unique_name = (
                     f"{uuid.uuid4()}{os.path.splitext(compressed_name)[1]}"
                 )
             except ValueError as e:
-                raise HTTPException(400, str(e))
+                raise HTTPException(400, str(e)) from e
 
-        filepath = os.path.join(UPLOAD_DIR, unique_name)
-
-        with open(filepath, "wb") as f:
-            f.write(compressed_bytes)
-
-        sf = await self._solutions.add_file(
-            solution_id=solution_id,
-            filename=original_name,
-            filepath=unique_name,
-            file_type=file.content_type,
-        )
-
-        return {
-            "id": sf.id,
-            "filename": unique_name,
-            "original": original_name,
-        }
-
-    def _to_response(self, s) -> SolutionResponse:
-        files = [
-            SolutionFileResponse(
-                id=f.id,
-                filename=f.filename,
-                filepath=f.filepath,
-                file_type=f.file_type,
+        path = Path(UPLOAD_DIR) / unique_name
+        try:
+            await run_in_threadpool(path.write_bytes, compressed_bytes)
+            sf = await self._solutions.add_file(
+                solution_id=solution_id,
+                filename=original_name,
+                filepath=unique_name,
+                file_type=file.content_type,
             )
-            for f in (s.files or [])
-        ]
-        return SolutionResponse(
-            id=s.id,
-            user_id=s.user_id,
-            task_id=s.task_id,
-            answer=s.answer,
-            is_correct=s.is_correct,
-            content=s.content or [],
-            files=files,
-            created_at=s.created_at,
-            updated_at=s.updated_at,
-            username=s.user.username if s.user else None,
+        except Exception:
+            await remove_files([unique_name])
+            raise
+
+        return UploadResponse(
+            id=sf.id, filename=unique_name, original=original_name
         )
+
+    def _to_response(self, s: Solution) -> SolutionResponse:
+        response = SolutionResponse.model_validate(s)
+        response.username = s.user.username if s.user else None
+        return response
 
     async def delete(self, solution_id: int, user_id: int) -> None:
         solution = await self._solutions.get_by_id(solution_id)
@@ -226,15 +219,6 @@ class SolutionService:
         if solution.user_id != user_id:
             raise HTTPException(403, "Вы не можете удалить чужое решение")
 
-        for f in getattr(solution, "files", []) or []:
-            if not getattr(f, "filepath", None):
-                continue
-            file_path = os.path.join(UPLOAD_DIR, f.filepath)
-            try:
-                os.remove(file_path)
-            except FileNotFoundError:
-                pass
-            except OSError:
-                pass
-
+        names = [file.filepath for file in solution.files]
         await self._solutions.delete(solution)
+        await remove_files(names)

@@ -1,7 +1,7 @@
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { UserStats } from '@/entities/user/model/types';
-import type { User } from '@/entities/user/model/types';
+import type { PublicUser } from '@/entities/user/model/types';
 
 const ROLE_NAMES: Record<string, string> = {
   admin: 'Админ',
@@ -10,7 +10,7 @@ const ROLE_NAMES: Record<string, string> = {
 };
 
 interface StatsCardsProps {
-  user: User;
+  user: PublicUser;
   stats: UserStats | null;
   showJoinDate?: boolean;
 }

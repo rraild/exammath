@@ -1,34 +1,18 @@
 from fastapi import APIRouter, HTTPException
-from sqlalchemy import select
 
-from backend.core.deps import DbSession, TeacherOrAdmin
-from backend.domain.models.class_ import ClassMember
+from backend.core.deps import (
+    DbSession,
+    TeacherOrAdmin,
+    get_class_service,
+    get_variant_service,
+)
 from backend.repositories.class_repo import ClassRepository
-from backend.repositories.solution_repo import SolutionRepository
-from backend.repositories.task_repo import TaskRepository
 from backend.repositories.user_repo import UserRepository
-from backend.repositories.variant_repo import VariantRepository
-from backend.schemas.auth import UserResponse
+from backend.schemas.auth import StudentSummary, UserResponse
 from backend.schemas.class_ import ClassResponse
 from backend.schemas.variant import VariantCreate, VariantResponse
-from backend.services.class_service import ClassService
-from backend.services.variant_service import VariantService
 
 router = APIRouter(prefix="/api/teacher", tags=["teacher"])
-
-
-def get_variant_service(db: DbSession) -> VariantService:
-    return VariantService(
-        variant_repo=VariantRepository(db),
-        task_repo=TaskRepository(db),
-        solution_repo=SolutionRepository(db),
-    )
-
-
-def get_class_service(db: DbSession) -> ClassService:
-    return ClassService(
-        class_repo=ClassRepository(db), user_repo=UserRepository(db)
-    )
 
 
 @router.get("/classes", response_model=list[ClassResponse])
@@ -62,7 +46,7 @@ async def get_class_students(
 async def create_variant(
     data: VariantCreate, current_user: TeacherOrAdmin, db: DbSession
 ) -> VariantResponse:
-    return await get_variant_service(db).create(data, current_user.id)
+    return await get_variant_service(db).create(data, current_user)
 
 
 @router.get("/variants", response_model=list[VariantResponse])
@@ -74,28 +58,20 @@ async def get_my_variants(
     )
 
 
-@router.get("/students", response_model=list[dict])
+@router.get("/students", response_model=list[StudentSummary])
 async def get_students(
     current_user: TeacherOrAdmin, db: DbSession
-) -> list[dict]:
+) -> list[StudentSummary]:
     user_repo = UserRepository(db)
     class_repo = ClassRepository(db)
 
     if current_user.role == "admin":
         students = await user_repo.get_by_role("student")
     else:
-        classes = await class_repo.get_for_teacher(current_user.id)
-        class_ids = [c.id for c in classes]
-        result = await db.execute(
-            select(ClassMember.user_id).where(
-                ClassMember.class_id.in_(class_ids),
-                ClassMember.role == "student",
-            )
-        )
-        student_ids = [row[0] for row in result.all()]
+        student_ids = await class_repo.student_ids(current_user.id)
         students = await user_repo.get_many_by_ids(student_ids)
 
     return [
-        {"id": s.id, "username": s.username, "email": s.email}
-        for s in students
+        StudentSummary.model_validate(user, from_attributes=True)
+        for user in students
     ]

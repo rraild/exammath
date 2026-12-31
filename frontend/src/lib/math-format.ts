@@ -2,7 +2,7 @@ export function formatMath(text: string): string {
   let s = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   s = s.replace(
-    /\[IMG:(https?:\/\/[^\]]+)\]/g,
+    /\[IMG:((?:https?:\/\/|\/(?!\/))[^\]"\s]+)\]/g,
     (_, url) =>
       `<img class="inline-block align-middle max-h-7 mx-0.5" src="${url}" alt="формула" />`,
   );

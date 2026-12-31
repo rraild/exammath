@@ -2,15 +2,19 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { useAuth } from '@/lib/auth-context';
-import api, { API_BASE, TYPE_NAMES, Variant, VariantStudentSolution } from '@/lib/api';
+import { useAuth } from '@/features/auth/model/auth-context';
+import { variantApi } from '@/entities/variant/api/variant-api';
+import { profileApi } from '@/entities/user/api/profile-api';
+import { TYPE_NAMES } from '@/shared/config/task-types';
+import type { Variant, VariantStudentSolution } from '@/entities/variant/model/types';
+import { solutionFileUrl } from '@/entities/solution/api/solution-api';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 
 export default function VariantStudentViewPage() {
   const { user } = useAuth();
   const params = useParams();
-  const variantId = params.id as string;
-  const studentId = params.studentId as string;
+  const variantId = Number(params.id);
+  const studentId = Number(params.studentId);
 
   const [variant, setVariant] = useState<Variant | null>(null);
   const [solutions, setSolutions] = useState<VariantStudentSolution[]>([]);
@@ -24,22 +28,24 @@ export default function VariantStudentViewPage() {
       return;
     }
 
-    api
-      .get<Variant>(`/variants/${variantId}`)
-      .then((r) => setVariant(r.data))
-      .catch(() => setError('Вариант не найден'));
-
-    api
-      .get<{ username: string }>(`/profile/user/${studentId}`)
-      .then((r) => setStudentName(r.data.username))
-      .catch(() => {});
-
-    api
-      .get<VariantStudentSolution[]>(
-        `/variants/${variantId}/student/${studentId}/solutions`,
-      )
-      .then((r) => setSolutions(r.data))
-      .catch(() => setError('Ошибка загрузки решений'));
+    let active = true;
+    Promise.all([
+      variantApi.getById(variantId),
+      variantApi.getStudentSolutions(variantId, studentId),
+      profileApi.getUserProfile(studentId).catch(() => null),
+    ])
+      .then(([variant, solutions, student]) => {
+        if (!active) return;
+        setVariant(variant);
+        setSolutions(solutions);
+        setStudentName(student?.username ?? '');
+      })
+      .catch(() => {
+        if (active) setError('Ошибка загрузки решений');
+      });
+    return () => {
+      active = false;
+    };
   }, [user, variantId, studentId]);
 
   if (error) return <div className="text-center py-20 text-red-500">{error}</div>;
@@ -93,7 +99,7 @@ export default function VariantStudentViewPage() {
                     {sol.files.map((f) => (
                       <a
                         key={f.id}
-                        href={`${API_BASE}/uploads/${f.filepath}`}
+                        href={solutionFileUrl(f.id)}
                         target="_blank"
                         rel="noreferrer"
                         className="text-xs text-indigo-600 hover:underline border rounded px-2 py-1"
@@ -105,7 +111,7 @@ export default function VariantStudentViewPage() {
                 </div>
               )}
 
-              {!sol.answer && (!sol.content || sol.content.length === 0) && (
+              {!sol.answer && !sol.content?.length && !sol.files?.length && (
                 <p className="text-sm text-gray-400 italic">
                   Ученик не приступал к заданию
                 </p>

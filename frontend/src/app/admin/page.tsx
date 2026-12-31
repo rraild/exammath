@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useState } from 'react';
-import { useAuth } from '@/lib/auth-context';
+import { useAuth } from '@/features/auth/model/auth-context';
 import { Button } from '@/components/ui/button';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useScroll } from '@/lib/use-scroll';

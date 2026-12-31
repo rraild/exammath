@@ -10,6 +10,7 @@ interface UseAnswerCheckReturn {
   result: CheckAnswerResponse | null;
   setAnswer: (v: string) => void;
   check: () => Promise<void>;
+  checking: boolean;
 }
 
 export function useAnswerCheck(
@@ -17,25 +18,33 @@ export function useAnswerCheck(
   initialAnswer = '',
   initialCorrect: boolean | null = null,
 ): UseAnswerCheckReturn {
-  const [answer, setAnswer] = useState(initialAnswer);
+  const [checking, setChecking] = useState(false);
+  const [answer, updateAnswer] = useState(initialAnswer);
   const [result, setResult] = useState<CheckAnswerResponse | null>(
     initialCorrect !== null ? { correct: initialCorrect } : null,
   );
 
   useEffect(() => {
-    if (initialAnswer) setAnswer(initialAnswer);
+    if (initialAnswer) updateAnswer(initialAnswer);
     if (initialCorrect !== null) setResult({ correct: initialCorrect });
   }, [initialAnswer, initialCorrect]);
 
+  const setAnswer = (value: string) => {
+    updateAnswer(value);
+    setResult(null);
+  };
   const check = async () => {
-    if (!answer.trim()) return;
+    if (!answer.trim() || checking) return;
+    setChecking(true);
     try {
       const data = await solutionApi.check(taskId, answer.trim());
       setResult(data);
     } catch {
       toast.error('Ошибка проверки');
+    } finally {
+      setChecking(false);
     }
   };
 
-  return { answer, result, setAnswer, check };
+  return { answer, result, setAnswer, check, checking };
 }

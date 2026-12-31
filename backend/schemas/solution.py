@@ -15,7 +15,7 @@ class SolutionFileResponse(BaseModel):
 
 class SolutionCreate(BaseModel):
     task_id: int
-    answer: Optional[str] = Field(None, max_length=2000)
+    answer: Optional[str] = Field(None, max_length=255)
     content: list[Any] = Field(default_factory=list)
 
 
@@ -49,3 +49,9 @@ class CheckAnswerRequest(BaseModel):
 class CheckAnswerResponse(BaseModel):
     correct: bool
     correct_answer: Optional[str] = None
+
+
+class UploadResponse(BaseModel):
+    id: int
+    filename: str
+    original: str

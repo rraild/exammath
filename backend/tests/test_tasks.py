@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import tempfile
 
 import pytest
 from sqlalchemy import select
@@ -14,7 +13,7 @@ pytestmark = pytest.mark.asyncio
 
 
 class TestImportJSON:
-    async def test_import_tasks_from_json(self, db_session):
+    async def test_import_tasks_from_json(self, db_session, tmp_path):
         sample = [
             {
                 "id": "FIPI-TEST-001",
@@ -39,13 +38,12 @@ class TestImportJSON:
                 "tables": [{"rows": [["a", "b"]]}],
             },
         ]
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".json", delete=False
-        ) as f:
-            json.dump(sample, f, ensure_ascii=False)
-            tmp_path = f.name
+        path = tmp_path / "tasks.json"
+        path.write_text(
+            json.dumps(sample, ensure_ascii=False), encoding="utf-8"
+        )
 
-        await import_tasks(tmp_path, db_session)
+        await import_tasks(str(path), db_session)
 
         result = await db_session.execute(
             select(Task).where(Task.fipi_id == "FIPI-TEST-001")
@@ -56,7 +54,7 @@ class TestImportJSON:
         assert task.answer == "42"
         assert task.guid == "abc-123"
 
-    async def test_import_skips_duplicates(self, db_session):
+    async def test_import_skips_duplicates(self, db_session, tmp_path):
         sample = [
             {
                 "id": "FIPI-DUP-001",
@@ -65,14 +63,35 @@ class TestImportJSON:
                 "answer": "1",
             }
         ]
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".json", delete=False
-        ) as f:
-            json.dump(sample, f)
-            tmp_path = f.name
+        path = tmp_path / "tasks.json"
+        path.write_text(
+            json.dumps(sample, ensure_ascii=False), encoding="utf-8"
+        )
 
-        await import_tasks(tmp_path, db_session)
-        await import_tasks(tmp_path, db_session)
+        await import_tasks(str(path), db_session)
+        await import_tasks(str(path), db_session)
+        rows = (
+            await db_session.scalars(
+                select(Task).where(Task.fipi_id == "FIPI-DUP-001")
+            )
+        ).all()
+        assert len(rows) == 1
+
+    async def test_merge_duplicates_preserves_zero_answer(
+        self, tmp_path, db_session
+    ):
+        path = tmp_path / "repeated.json"
+        sample = [
+            {"id": "a", "text": "old", "answer": 0},
+            {"text": "missing id"},
+            {"id": "a", "text": "new", "answer": ""},
+        ]
+        path.write_text(json.dumps(sample), encoding="utf-8")
+        await import_tasks(str(path), db_session)
+        row = (
+            await db_session.scalars(select(Task).where(Task.fipi_id == "a"))
+        ).one()
+        assert (row.text, row.answer) == ("new", "0")
 
 
 class TestTaskCRUD:

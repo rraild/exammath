@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { useAuth } from '@/lib/auth-context';
+import { useAuth } from '@/features/auth/model/auth-context';
 import { variantApi } from '@/entities/variant/api/variant-api';
 import { TaskCard } from '@/widgets/task-card/ui/task-card';
 import type { Variant } from '@/entities/variant/model/types';

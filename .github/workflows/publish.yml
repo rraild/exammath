@@ -1,0 +1,44 @@
+name: Publish images
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-exammath
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build production images for this commit
+        env:
+          SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+        run: |
+          test -n "$SITE_KEY" || { echo "::error::Set NEXT_PUBLIC_TURNSTILE_SITE_KEY in repository variables"; exit 1; }
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker build -t "$image-backend:$GITHUB_SHA" backend
+          docker build -t "$image-frontend:$GITHUB_SHA" --build-arg NEXT_PUBLIC_API_URL=/api --build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY="$SITE_KEY" frontend
+      - name: Publish only the tested main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker push "$image-backend:$GITHUB_SHA"
+          docker push "$image-frontend:$GITHUB_SHA"

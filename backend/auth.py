@@ -1,39 +1,41 @@
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
-import os
-from typing import Annotated, Any, cast
+from typing import Annotated, Any
 
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
+import bcrypt
 from fastapi import Cookie, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jwt import InvalidTokenError, decode, encode
-from passlib.context import CryptContext
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.core.config import SECRET_KEY
 from backend.database import get_db
 from backend.domain.models import User
 
-if not os.getenv("SECRET_KEY"):
-    from dotenv import load_dotenv
-
-    load_dotenv()
-
-SECRET_KEY = os.getenv("SECRET_KEY", "your-secret-key")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_DAYS = 30
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+password_hasher = PasswordHasher()
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl="/api/auth/login", auto_error=False
 )
 
 
 def hash_password(password: str) -> str:
-    return cast(str, pwd_context.hash(password))
+    return password_hasher.hash(password)
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return cast(bool, pwd_context.verify(plain, hashed))
+    # Accounts registered before the Argon2 migration use bcrypt.
+    try:
+        if hashed.startswith(("$2a$", "$2b$", "$2y$")):
+            return bcrypt.checkpw(plain.encode()[:72], hashed.encode())
+        return password_hasher.verify(hashed, plain)
+    except (InvalidHashError, VerificationError, ValueError):
+        return False
 
 
 def create_access_token(data: dict[str, Any]) -> str:
@@ -42,8 +44,9 @@ def create_access_token(data: dict[str, Any]) -> str:
     expire = datetime.now(timezone.utc) + timedelta(
         days=ACCESS_TOKEN_EXPIRE_DAYS
     )
-    to_encode.update({"exp": expire})
-    return cast(str, encode(to_encode, SECRET_KEY, algorithm=ALGORITHM))
+    to_encode["exp"] = expire
+    to_encode.setdefault("token_version", 0)
+    return encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
 async def get_current_user(
@@ -63,20 +66,21 @@ async def get_current_user(
         raise credentials_exception
 
     try:
-        payload = decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        user_id = payload.get("sub")
-        token_version = payload.get("token_version")
-        if user_id is None:
+        payload = decode(
+            token,
+            SECRET_KEY,
+            algorithms=[ALGORITHM],
+            options={"require": ["sub", "exp", "token_version"]},
+        )
+        user_id = int(payload["sub"])
+        token_version = payload["token_version"]
+        if not 0 < user_id <= 2**31 - 1 or type(token_version) is not int:
             raise credentials_exception
-    except InvalidTokenError:
-        raise credentials_exception
+    except (InvalidTokenError, TypeError, ValueError) as exc:
+        raise credentials_exception from exc
 
-    result = await db.execute(select(User).where(User.id == int(user_id)))
-    user = result.scalar_one_or_none()
-
-    if user is None or (
-        token_version is not None and user.token_version != token_version
-    ):
+    user = await db.scalar(select(User).where(User.id == user_id))
+    if user is None or user.token_version != token_version:
         raise credentials_exception
 
     return user

@@ -1,5 +1,7 @@
-import http from '@/shared/api/http';
+import http, { API_URL } from '@/shared/api/http';
 import type { Solution } from '../model/types';
+
+export const solutionFileUrl = (id: number) => API_URL + '/solutions/files/' + id;
 
 export interface CheckAnswerResponse {
   correct: boolean;

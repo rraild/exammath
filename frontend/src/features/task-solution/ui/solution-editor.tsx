@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/button';
-import { API_BASE } from '@/shared/api/http';
+import { solutionFileUrl } from '@/entities/solution/api/solution-api';
 import { PenTool, Trash2 } from 'lucide-react';
 import type { useSolutionEditor } from '../model/use-solution-editor';
 import {
@@ -81,6 +81,7 @@ export function SolutionEditor({
             <AlertDialogTrigger asChild>
               <Button
                 variant="ghost"
+                aria-label="Удалить решение"
                 size="sm"
                 className="h-8 w-8 p-0 text-red-500 hover:text-red-700 hover:bg-red-50"
               >
@@ -121,7 +122,7 @@ export function SolutionEditor({
             return (
               <a
                 key={f.id}
-                href={`${API_BASE}/uploads/${f.filename}`}
+                href={solutionFileUrl(f.id)}
                 target="_blank"
                 rel="noreferrer"
                 className="relative w-40 h-40 block cursor-pointer hover:opacity-80 transition-opacity border rounded flex items-center justify-center bg-white"
@@ -133,7 +134,7 @@ export function SolutionEditor({
                   </div>
                 ) : (
                   <Image
-                    src={`${API_BASE}/uploads/${f.filename}`}
+                    src={solutionFileUrl(f.id)}
                     alt="Файл решения"
                     fill
                     className="rounded object-contain"
@@ -147,6 +148,7 @@ export function SolutionEditor({
       <input
         ref={fileInputRef}
         type="file"
+        aria-label="Вложение к решению"
         accept="image/*,.txt"
         className="hidden"
         onChange={handleFileChange}

@@ -1,5 +1,5 @@
 import http from '@/shared/api/http';
-import type { UserStats, TypeStatItem, User } from '../model/types';
+import type { UserStats, TypeStatItem, User, PublicUser } from '../model/types';
 
 export interface HistoryItem {
   id: number;
@@ -23,7 +23,7 @@ export const profileApi = {
     http.post('/profile/change-password', data).then((r) => r.data),
 
   getUserProfile: (userId: number) =>
-    http.get<User>(`/profile/user/${userId}`).then((r) => r.data),
+    http.get<PublicUser>(`/profile/user/${userId}`).then((r) => r.data),
   getUserStats: (userId: number) =>
     http.get<UserStats>(`/profile/user/${userId}/stats`).then((r) => r.data),
   getUserTypeStats: (userId: number) =>

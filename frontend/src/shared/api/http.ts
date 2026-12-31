@@ -1,10 +1,11 @@
 import axios from 'axios';
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') ?? 'http://localhost:8000';
+export const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api'
+).replace(/\/+$/, '');
 
 const http = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api',
+  baseURL: API_URL,
   timeout: 10000,
   withCredentials: true,
 });

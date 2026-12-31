@@ -4,7 +4,7 @@ import { Header } from '@/components/header';
 
 const mockUseAuth = vi.fn();
 
-vi.mock('@/lib/auth-context', () => ({
+vi.mock('@/features/auth/model/auth-context', () => ({
   useAuth: () => mockUseAuth(),
 }));
 

@@ -5,9 +5,9 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import http from '@/shared/api/http';
+import { adminApi } from '@/entities/admin/api/admin-api';
 import { TYPE_NAMES } from '@/shared/config/task-types';
-import { formatMath } from '@/lib/math-format';
+import { taskHtml } from '@/entities/task/model/task-html';
 import type { Task } from '@/entities/task/model/types';
 
 interface EditTaskModalProps {
@@ -36,9 +36,9 @@ export default function EditTaskModal({ task, onClose, onSaved }: EditTaskModalP
     setSaving(true);
     setError('');
     try {
-      await http.put(`/admin/tasks/${task.id}`, {
+      await adminApi.updateTask(task.id, {
         text,
-        answer: hasAnswer ? answer || null : null,
+        answer: hasAnswer && answer ? answer : null,
         task_type: taskType,
         hint: hint || null,
       });
@@ -100,7 +100,7 @@ export default function EditTaskModal({ task, onClose, onSaved }: EditTaskModalP
             <Label>Предпросмотр</Label>
             <div
               className="p-3 bg-gray-50 rounded-lg text-sm leading-7 mt-1"
-              dangerouslySetInnerHTML={{ __html: formatMath(text) }}
+              dangerouslySetInnerHTML={{ __html: taskHtml(text) }}
             />
           </div>
 

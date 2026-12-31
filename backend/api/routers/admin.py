@@ -1,22 +1,22 @@
-import os
 from typing import Annotated, cast
 
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import func, select
 
-from backend.core.config import UPLOAD_DIR
 from backend.core.deps import AdminUser, DbSession
-from backend.domain.models.solution import Solution, SolutionFile
 from backend.domain.models.task import Task
 from backend.domain.models.user import User
 from backend.repositories.task_repo import TaskRepository
 from backend.repositories.user_repo import UserRepository
 from backend.schemas.auth import UserResponse
+from backend.schemas.stats import AdminStats
 from backend.schemas.task import (
     TaskAdminListResponse,
     TaskAdminResponse,
+    TaskSearchQuery,
     TaskUpdate,
 )
+from backend.services.attachments import delete_account_and_files
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -25,22 +25,11 @@ router = APIRouter(prefix="/api/admin", tags=["admin"])
 async def get_admin_tasks(
     current_user: AdminUser,
     db: DbSession,
-    page: Annotated[int, Query(ge=1)] = 1,
-    per_page: Annotated[int, Query(ge=1, le=50)] = 10,
-    task_type: Annotated[int | None, Query()] = None,
-    search: Annotated[str | None, Query()] = None,
-    filter: Annotated[str | None, Query()] = None,
+    query: Annotated[TaskSearchQuery, Query()],
 ) -> TaskAdminListResponse:
     return cast(
         TaskAdminListResponse,
-        await TaskRepository(db).get_paginated(
-            page=page,
-            per_page=per_page,
-            task_type=task_type,
-            search=search,
-            filter=filter,
-            is_admin=True,
-        ),
+        await TaskRepository(db).get_paginated(query, is_admin=True),
     )
 
 
@@ -52,13 +41,7 @@ async def update_task(
     task = await repo.get_by_id(task_id)
     if not task:
         raise HTTPException(404, "Задание не найдено")
-    updated = await repo.update(
-        task,
-        text=data.text,
-        task_type=data.task_type,
-        answer=data.answer,
-        hint=data.hint,
-    )
+    updated = await repo.update(task, **data.model_dump(exclude_unset=True))
     return TaskAdminResponse.model_validate(updated)
 
 
@@ -102,24 +85,12 @@ async def delete_user(
     if user.id == current_user.id:
         raise HTTPException(400, "Вы не можете удалить сами себя")
 
-    result = await db.execute(
-        select(SolutionFile.filepath)
-        .join(Solution)
-        .where(Solution.user_id == user_id)
-    )
-    filepaths = result.scalars().all()
-
-    for filename in filepaths:
-        path = os.path.join(UPLOAD_DIR, filename)
-        if os.path.exists(path):
-            os.remove(path)
-
-    await repo.delete(user)
+    await delete_account_and_files(repo, user)
     return {"ok": True}
 
 
 @router.get("/stats")
-async def get_stats(current_user: AdminUser, db: DbSession) -> dict:
+async def get_stats(current_user: AdminUser, db: DbSession) -> AdminStats:
     total_tasks = (await db.execute(select(func.count(Task.id)))).scalar_one()
     total_users = (await db.execute(select(func.count(User.id)))).scalar_one()
 
@@ -130,8 +101,8 @@ async def get_stats(current_user: AdminUser, db: DbSession) -> dict:
     )
     tasks_by_type = {str(task_type): count for task_type, count in rows.all()}
 
-    return {
-        "total_tasks": total_tasks,
-        "total_users": total_users,
-        "tasks_by_type": tasks_by_type,
-    }
+    return AdminStats(
+        total_tasks=total_tasks,
+        total_users=total_users,
+        tasks_by_type=tasks_by_type,
+    )

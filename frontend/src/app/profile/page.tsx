@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/lib/auth-context';
+import { toast } from 'sonner';
+import { apiErrorMessage } from '@/shared/api/error';
+import { useAuth } from '@/features/auth/model/auth-context';
 import { profileApi } from '@/entities/user/api/profile-api';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import StatsChart from '@/components/stats-charts';
@@ -15,7 +16,6 @@ import type { HistoryItem } from '@/entities/user/api/profile-api';
 
 export default function ProfilePage() {
   const { user, logout } = useAuth();
-  const router = useRouter();
   const [stats, setStats] = useState<UserStats | null>(null);
   const [typeStats, setTypeStats] = useState<TypeStatItem[]>([]);
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -39,9 +39,17 @@ export default function ProfilePage() {
   if (!user) return <div className="text-center py-20">Войдите в аккаунт</div>;
 
   const handleDeleteAccount = async () => {
-    await profileApi.deleteAccount();
-    logout();
-    router.push('/');
+    if (
+      !confirm('Удалить аккаунт, все решения и файлы без возможности восстановления?')
+    )
+      return;
+    try {
+      await profileApi.deleteAccount();
+    } catch (error) {
+      toast.error(apiErrorMessage(error, 'Не удалось удалить аккаунт'));
+      return;
+    }
+    await logout();
   };
 
   return (

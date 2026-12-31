@@ -1,7 +1,9 @@
 from fastapi import APIRouter, HTTPException
+from starlette.concurrency import run_in_threadpool
 
 from backend.auth import hash_password, verify_password
-from backend.core.deps import CurrentUser, DbSession
+from backend.core.deps import CurrentUser, DbSession, get_stats_service
+from backend.repositories.class_repo import ClassRepository
 from backend.repositories.user_repo import UserRepository
 from backend.schemas.auth import (
     ChangePasswordRequest,
@@ -9,14 +11,10 @@ from backend.schemas.auth import (
     PublicUserResponse,
     UserResponse,
 )
-from backend.schemas.stats import TypeStatItem, UserStatsResponse
-from backend.services.stats_service import StatsService
+from backend.schemas.stats import HistoryItem, TypeStatItem, UserStatsResponse
+from backend.services.attachments import delete_account_and_files
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
-
-
-def get_stats_service(db: DbSession) -> StatsService:
-    return StatsService(user_repo=UserRepository(db))
 
 
 @router.get("/stats", response_model=UserStatsResponse)
@@ -27,7 +25,9 @@ async def get_my_stats(
 
 
 @router.get("/history")
-async def get_history(current_user: CurrentUser, db: DbSession) -> list[dict]:
+async def get_history(
+    current_user: CurrentUser, db: DbSession
+) -> list[HistoryItem]:
     return await get_stats_service(db).get_history(current_user.id)
 
 
@@ -53,9 +53,13 @@ async def update_my_profile(
 async def change_password(
     data: ChangePasswordRequest, current_user: CurrentUser, db: DbSession
 ) -> dict[str, bool]:
-    if not verify_password(data.old_password, current_user.hashed_password):
+    if not await run_in_threadpool(
+        verify_password, data.old_password, current_user.hashed_password
+    ):
         raise HTTPException(400, "Неверный текущий пароль")
-    current_user.hashed_password = hash_password(data.new_password)
+    current_user.hashed_password = await run_in_threadpool(
+        hash_password, data.new_password
+    )
     current_user.token_version += 1
     await UserRepository(db).save(current_user)
     return {"ok": True}
@@ -65,19 +69,21 @@ async def change_password(
 async def delete_account(
     current_user: CurrentUser, db: DbSession
 ) -> dict[str, bool]:
-    await UserRepository(db).delete(current_user)
+    await delete_account_and_files(UserRepository(db), current_user)
     return {"ok": True}
 
 
 @router.get("/user/{user_id}/history")
 async def get_user_history(
     user_id: int, current_user: CurrentUser, db: DbSession
-) -> list[dict]:
-    if (
-        current_user.role not in ("admin", "teacher")
-        and current_user.id != user_id
-    ):
-        raise HTTPException(403, "Можно смотреть только свою историю")
+) -> list[HistoryItem]:
+    if current_user.id != user_id and current_user.role != "admin":
+        if (
+            current_user.role != "teacher"
+            or user_id
+            not in await ClassRepository(db).student_ids(current_user.id)
+        ):
+            raise HTTPException(403, "Нет доступа к истории ответов")
     return await get_stats_service(db).get_history(user_id)
 
 

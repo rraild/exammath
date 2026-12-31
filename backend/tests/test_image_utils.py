@@ -58,3 +58,11 @@ class TestImageUtils:
             ValueError, match="Не удалось обработать изображение"
         ):
             compress_image(raw, "broken.jpg")
+
+    def test_tiff_is_not_accepted_as_png(self):
+        import io
+
+        raw = io.BytesIO()
+        Image.new("RGB", (4, 4)).save(raw, format="TIFF")
+        with pytest.raises(ValueError):
+            compress_image(raw.getvalue(), "image.png")

@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '@/shared/api/error';
 import { useState } from 'react';
 import useSWR from 'swr';
 import { variantApi } from '@/entities/variant/api/variant-api';
@@ -30,8 +31,7 @@ export function useVariantManagement(isTeacherEndpoint = false) {
       mutateVariants();
       return true;
     } catch (e: unknown) {
-      const err = e as { response?: { data?: { detail?: string } } };
-      setCreateMsg(err.response?.data?.detail || 'Ошибка создания');
+      setCreateMsg(apiErrorMessage(e, 'Ошибка создания'));
       return false;
     } finally {
       setCreateLoading(false);
@@ -47,8 +47,7 @@ export function useVariantManagement(isTeacherEndpoint = false) {
       mutateVariants();
       return true;
     } catch (e: unknown) {
-      const err = e as { response?: { data?: { detail?: string } } };
-      setCreateMsg(err.response?.data?.detail || 'Ошибка обновления');
+      setCreateMsg(apiErrorMessage(e, 'Ошибка обновления'));
       return false;
     } finally {
       setCreateLoading(false);

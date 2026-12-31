@@ -4,7 +4,7 @@ import AdminPage from '@/app/admin/page';
 
 const mockUseAuth = vi.fn();
 
-vi.mock('@/lib/auth-context', () => ({
+vi.mock('@/features/auth/model/auth-context', () => ({
   useAuth: () => mockUseAuth(),
 }));
 

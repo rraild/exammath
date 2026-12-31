@@ -7,6 +7,8 @@ export interface User {
   created_at: string;
 }
 
+export type PublicUser = Omit<User, 'email'>;
+
 export interface UserStats {
   total_attempts: number;
   correct_attempts: number;
@@ -38,7 +40,7 @@ export interface ClassMember {
   id: number;
   user_id: number;
   username: string;
-  email: string;
+  email: string | null;
   role: string;
   full_name?: string | null;
 }

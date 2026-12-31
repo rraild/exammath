@@ -2,14 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { useAuth } from '@/lib/auth-context';
+import { useAuth } from '@/features/auth/model/auth-context';
 import { profileApi } from '@/entities/user/api/profile-api';
-import { userApi } from '@/entities/user/api/user-api';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import StatsChart from '@/components/stats-charts';
 import { StatsCards } from '@/features/profile/ui/stats-cards';
 import { HistoryList } from '@/features/profile/ui/history-list';
-import type { User, UserStats, TypeStatItem } from '@/entities/user/model/types';
+import type { PublicUser, UserStats, TypeStatItem } from '@/entities/user/model/types';
 import type { HistoryItem } from '@/entities/user/api/profile-api';
 
 export default function UserProfilePage() {
@@ -17,7 +16,7 @@ export default function UserProfilePage() {
   const params = useParams();
   const userId = Number(params.id);
 
-  const [profileUser, setProfileUser] = useState<User | null>(null);
+  const [profileUser, setProfileUser] = useState<PublicUser | null>(null);
   const [stats, setStats] = useState<UserStats | null>(null);
   const [typeStats, setTypeStats] = useState<TypeStatItem[]>([]);
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -31,9 +30,9 @@ export default function UserProfilePage() {
   useEffect(() => {
     if (!userId) return;
 
-    userApi
-      .getById(userId)
-      .then((u) => setProfileUser(u as unknown as User))
+    profileApi
+      .getUserProfile(userId)
+      .then(setProfileUser)
       .catch(() => setError('Пользователь не найден'));
 
     profileApi
@@ -80,7 +79,7 @@ export default function UserProfilePage() {
         <HistoryList history={history} />
       ) : (
         <p className="text-gray-400 text-sm text-center mt-4">
-          История ответов доступна только самому пользователю, учителям и
+          История ответов доступна только самому пользователю, его учителям и
           администраторам.
         </p>
       )}

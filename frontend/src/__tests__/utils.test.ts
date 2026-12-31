@@ -7,8 +7,9 @@ describe('cn', () => {
   });
 
   it('handles conditional classes', () => {
-    expect(cn('base', false && 'hidden', 'extra')).toBe('base extra');
-    expect(cn('base', true && 'visible')).toBe('base visible');
+    const classes = (visible: boolean) => cn('base', visible && 'visible', 'extra');
+    expect(classes(false)).toBe('base extra');
+    expect(classes(true)).toBe('base visible extra');
   });
 
   it('merges Tailwind conflicts', () => {

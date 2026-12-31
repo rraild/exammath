@@ -33,24 +33,23 @@ class User(Base):
         DateTime, default=lambda: datetime.now(timezone.utc)
     )
 
-    # ИСПРАВЛЕНО: Добавлен cascade="all, delete-orphan"
     solutions: Mapped[list[Solution]] = relationship(
         "Solution",
         back_populates="user",
-        lazy="selectin",
+        lazy="raise",
         cascade="all, delete-orphan",
     )
     stats: Mapped[UserStats | None] = relationship(
         "UserStats",
         back_populates="user",
         uselist=False,
-        lazy="selectin",
+        lazy="raise",
         cascade="all, delete-orphan",
     )
     class_memberships: Mapped[list[ClassMember]] = relationship(
         "ClassMember",
         back_populates="user",
-        lazy="selectin",
+        lazy="raise",
         cascade="all, delete-orphan",
     )
 
@@ -73,5 +72,5 @@ class UserStats(Base):
     stats_by_type: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 
     user: Mapped[User] = relationship(
-        "User", back_populates="stats", lazy="selectin"
+        "User", back_populates="stats", lazy="raise"
     )

@@ -20,3 +20,17 @@ class TypeStatItem(BaseModel):
     attempts: int
     correct: int
     success_rate: float
+
+
+class HistoryItem(BaseModel):
+    id: int
+    task_id: int
+    answer: str | None
+    is_correct: bool
+    created_at: datetime
+
+
+class AdminStats(BaseModel):
+    total_tasks: int
+    total_users: int
+    tasks_by_type: dict[str, int]

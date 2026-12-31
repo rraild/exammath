@@ -61,7 +61,7 @@ class Task(Base):
     )
 
     solutions: Mapped[list[Solution]] = relationship(
-        "Solution", back_populates="task", lazy="selectin"
+        "Solution", back_populates="task", lazy="raise"
     )
 
 

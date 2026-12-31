@@ -1,36 +1,31 @@
-import os
-
 from fastapi import APIRouter, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 
-from backend.core.deps import CurrentUser, DbSession
-from backend.core.deps import TeacherOrAdmin as AdminOrTeacher
+from backend.core.deps import (
+    CurrentUser,
+    DbSession,
+    TeacherOrAdmin,
+    get_solution_service,
+)
+from backend.repositories.class_repo import ClassRepository
 from backend.repositories.solution_repo import SolutionRepository
-from backend.repositories.task_repo import TaskRepository
-from backend.repositories.user_repo import UserRepository
 from backend.schemas.solution import (
     CheckAnswerRequest,
     CheckAnswerResponse,
     SolutionCreate,
     SolutionResponse,
+    UploadResponse,
 )
-from backend.services.solution_service import SolutionService
+from backend.services.attachments import attachment_path
 
 router = APIRouter(prefix="/api/solutions", tags=["solutions"])
-
-
-def get_service(db: DbSession) -> SolutionService:
-    return SolutionService(
-        solution_repo=SolutionRepository(db),
-        task_repo=TaskRepository(db),
-        user_repo=UserRepository(db),
-    )
 
 
 @router.post("/check", response_model=CheckAnswerResponse)
 async def check_answer(
     data: CheckAnswerRequest, current_user: CurrentUser, db: DbSession
 ) -> CheckAnswerResponse:
-    return await get_service(db).check_answer(
+    return await get_solution_service(db).check_answer(
         data.task_id, data.answer, current_user.id
     )
 
@@ -39,21 +34,57 @@ async def check_answer(
 async def save_solution(
     data: SolutionCreate, current_user: CurrentUser, db: DbSession
 ) -> SolutionResponse:
-    return await get_service(db).upsert(data, current_user.id)
+    return await get_solution_service(db).upsert(data, current_user.id)
 
 
 @router.get("/task/{task_id}", response_model=list[SolutionResponse])
 async def get_my_solutions(
     task_id: int, current_user: CurrentUser, db: DbSession
 ) -> list[SolutionResponse]:
-    return await get_service(db).get_my_solutions(current_user.id, task_id)
+    return await get_solution_service(db).get_my_solutions(
+        current_user.id, task_id
+    )
 
 
 @router.get("/task/{task_id}/all", response_model=list[SolutionResponse])
 async def get_all_solutions_for_task(
-    task_id: int, current_user: AdminOrTeacher, db: DbSession
+    task_id: int, current_user: TeacherOrAdmin, db: DbSession
 ) -> list[SolutionResponse]:
-    return await get_service(db).get_all_for_task(task_id)
+    students = (
+        None
+        if current_user.role == "admin"
+        else await ClassRepository(db).student_ids(current_user.id)
+    )
+    return await get_solution_service(db).get_all_for_task(task_id, students)
+
+
+@router.get("/files/{file_id}")
+async def download_file(
+    file_id: int, current_user: CurrentUser, db: DbSession
+) -> FileResponse:
+    record = await SolutionRepository(db).get_file(file_id)
+    missing = HTTPException(404, "Файл не найден")
+    if not record:
+        raise missing
+    filename, owner = record
+    if current_user.id != owner and current_user.role != "admin":
+        if (
+            current_user.role != "teacher"
+            or owner
+            not in await ClassRepository(db).student_ids(current_user.id)
+        ):
+            raise missing
+    path = attachment_path(filename)
+    if path is None or not path.is_file():
+        raise missing
+    return FileResponse(
+        path,
+        headers={
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+        },
+    )
 
 
 @router.post("/upload/{solution_id}")
@@ -62,23 +93,8 @@ async def upload_file(
     file: UploadFile,
     current_user: CurrentUser,
     db: DbSession,
-) -> dict:
-    if not file.filename:
-        raise HTTPException(400, "Файл не имеет имени")
-
-    safe_filename = os.path.basename(file.filename)
-    if safe_filename != file.filename or not safe_filename.strip():
-        raise HTTPException(400, "Недопустимое имя файла")
-
-    max_size = 10 * 1024 * 1024
-    size = 0
-    while chunk := await file.read(8192):
-        size += len(chunk)
-        if size > max_size:
-            raise HTTPException(413, "Файл слишком большой")
-
-    await file.seek(0)
-    return await get_service(db).upload_file(
+) -> UploadResponse:
+    return await get_solution_service(db).upload_file(
         solution_id, current_user.id, file
     )
 
@@ -86,6 +102,6 @@ async def upload_file(
 @router.delete("/{solution_id}")
 async def delete_solution(
     solution_id: int, current_user: CurrentUser, db: DbSession
-) -> dict:
-    await get_service(db).delete(solution_id, current_user.id)
+) -> dict[str, bool]:
+    await get_solution_service(db).delete(solution_id, current_user.id)
     return {"ok": True}

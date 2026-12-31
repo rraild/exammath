@@ -26,8 +26,6 @@ class TestRegistration:
                 "password": "SecurePass1!",
             },
         )
-        if resp.status_code != 200:
-            print(f"Response status: {resp.status_code}, body: {resp.text}")
         assert resp.status_code == 200
         data = resp.json()
         assert "id" in data
@@ -88,16 +86,6 @@ class TestJWT:
 
     @pytest.mark.asyncio
     async def test_expired_token_rejected(self, client):
-        expired_payload = {
-            "sub": "999",
-            "exp": datetime.now(timezone.utc) - timedelta(days=1),
-        }
-        token = jwt.encode(expired_payload, SECRET_KEY, algorithm=ALGORITHM)
-        resp = await client.get("/api/auth/me", headers=auth_headers(token))
-        assert resp.status_code == 401
-
-    @pytest.mark.asyncio
-    async def test_expired_token_rejected_async(self, client):
         expired_payload = {
             "sub": "999",
             "exp": datetime.now(timezone.utc) - timedelta(days=1),

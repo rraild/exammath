@@ -1,17 +1,17 @@
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class ClassCreate(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=100)
     description: Optional[str] = None
 
 
 class ClassAddMember(BaseModel):
     user_id: int
-    role: str = "student"
+    role: Literal["student", "teacher"] = "student"
 
 
 class ClassMemberResponse(BaseModel):
@@ -20,7 +20,7 @@ class ClassMemberResponse(BaseModel):
     id: int
     user_id: int
     username: str
-    email: str
+    email: str | None = None
     role: str
     full_name: Optional[str] = None
 
@@ -46,7 +46,7 @@ class ClassMemberDetail(BaseModel):
 class ClassAssignmentResponse(BaseModel):
     variant_id: int
     title: str
-    assigned_at: datetime
+    created_at: datetime
     deadline: Optional[datetime] = None
 
 

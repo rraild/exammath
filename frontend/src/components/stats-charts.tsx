@@ -1,6 +1,7 @@
 'use client';
 
-import { TypeStatItem, TYPE_NAMES } from '@/lib/api';
+import type { TypeStatItem } from '@/entities/user/model/types';
+import { TYPE_NAMES } from '@/shared/config/task-types';
 
 interface StatsChartProps {
   items: TypeStatItem[];

@@ -41,7 +41,7 @@ class Solution(Base):
         "User", back_populates="solutions", lazy="selectin"
     )
     task: Mapped[Task] = relationship(
-        "Task", back_populates="solutions", lazy="selectin"
+        "Task", back_populates="solutions", lazy="raise"
     )
     files: Mapped[list[SolutionFile]] = relationship(
         "SolutionFile",
@@ -68,5 +68,5 @@ class SolutionFile(Base):
     )
 
     solution: Mapped[Solution] = relationship(
-        "Solution", back_populates="files", lazy="selectin"
+        "Solution", back_populates="files", lazy="raise"
     )

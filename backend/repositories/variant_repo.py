@@ -1,6 +1,5 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from backend.domain.models.variant import Variant, VariantItem
 
@@ -10,50 +9,24 @@ class VariantRepository:
         self._db = db
 
     async def get_by_id(self, variant_id: int) -> Variant | None:
-        result = await self._db.execute(
-            select(Variant)
-            .options(
-                selectinload(Variant.items).selectinload(VariantItem.task),
-                selectinload(Variant.creator),
-                selectinload(Variant.school_class),
-            )
-            .where(Variant.id == variant_id)
-        )
-        return result.scalar_one_or_none()
+        return await self._db.get(Variant, variant_id)
 
     async def get_all(self) -> list[Variant]:
-        result = await self._db.execute(
-            select(Variant).options(
-                selectinload(Variant.items),
-                selectinload(Variant.creator),
-                selectinload(Variant.school_class),
-            )
-        )
-        return list(result.scalars().all())
+        return list(await self._db.scalars(select(Variant)))
 
     async def get_by_creator(self, user_id: int) -> list[Variant]:
-        result = await self._db.execute(
-            select(Variant)
-            .options(
-                selectinload(Variant.items),
-                selectinload(Variant.creator),
-                selectinload(Variant.school_class),
-            )
-            .where(Variant.created_by == user_id)
-        )
-        return list(result.scalars().all())
+        query = select(Variant).where(Variant.created_by == user_id)
+        return list(await self._db.scalars(query))
 
-    async def get_by_class_ids(self, class_ids: list[int]) -> list[Variant]:
-        result = await self._db.execute(
-            select(Variant)
-            .options(
-                selectinload(Variant.items),
-                selectinload(Variant.creator),
-                selectinload(Variant.school_class),
-            )
-            .where(Variant.class_id.in_(class_ids))
+    async def get_visible(
+        self, class_ids: list[int], user_id: int
+    ) -> list[Variant]:
+        query = select(Variant).where(
+            Variant.is_public.is_(True)
+            | Variant.class_id.in_(class_ids)
+            | (Variant.created_by == user_id)
         )
-        return list(result.scalars().all())
+        return list(await self._db.scalars(query))
 
     async def create(
         self,
@@ -72,8 +45,7 @@ class VariantRepository:
             is_public=is_public,
         )
         self._db.add(variant)
-        await self._db.commit()
-        await self._db.refresh(variant)
+        await self._db.flush()
 
         for i, task_id in enumerate(task_ids):
             self._db.add(
@@ -87,9 +59,10 @@ class VariantRepository:
     async def update(
         self,
         variant: Variant,
+        *,
         title: str | None = None,
         description: str | None = None,
-        class_id: int | None = None,
+        class_id: int | None,
         is_public: bool | None = None,
         task_ids: list[int] | None = None,
     ) -> Variant:
@@ -97,8 +70,7 @@ class VariantRepository:
             variant.title = title
         if description is not None:
             variant.description = description
-        if class_id is not None:
-            variant.class_id = class_id
+        variant.class_id = class_id
         if is_public is not None:
             variant.is_public = is_public
 

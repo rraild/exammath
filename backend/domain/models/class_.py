@@ -28,9 +28,12 @@ class SchoolClass(Base):
     )
 
     members: Mapped[list[ClassMember]] = relationship(
-        "ClassMember", back_populates="school_class", lazy="selectin"
+        "ClassMember",
+        back_populates="school_class",
+        lazy="selectin",
+        cascade="all, delete-orphan",
     )
-    creator: Mapped[User] = relationship("User", lazy="selectin")
+    creator: Mapped[User] = relationship("User", lazy="raise")
 
 
 class ClassMember(Base):
@@ -50,7 +53,7 @@ class ClassMember(Base):
     role: Mapped[str] = mapped_column(String(20), default="student")
 
     school_class: Mapped[SchoolClass] = relationship(
-        "SchoolClass", back_populates="members", lazy="selectin"
+        "SchoolClass", back_populates="members", lazy="raise"
     )
     user: Mapped[User] = relationship(
         "User", back_populates="class_memberships", lazy="selectin"

@@ -1,5 +1,4 @@
 from collections.abc import AsyncGenerator
-import os
 
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
@@ -8,16 +7,7 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.orm import DeclarativeBase
 
-DATABASE_URL = os.getenv("DATABASE_URL")
-
-if not DATABASE_URL:
-    from dotenv import load_dotenv
-
-    load_dotenv()
-    DATABASE_URL = os.getenv(
-        "DATABASE_URL",
-        "mysql+aiomysql://exammath:exammath_pass@localhost:3306/exammath",
-    )
+from backend.core.config import DATABASE_URL
 
 engine = create_async_engine(
     DATABASE_URL,
@@ -38,10 +28,7 @@ class Base(DeclarativeBase):
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     async with async_session() as session:
-        try:
-            yield session
-        finally:
-            await session.close()
+        yield session
 
 
 async def init_db() -> None:

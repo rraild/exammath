@@ -16,7 +16,7 @@ class AuditLog(Base):
     action: Mapped[str] = mapped_column(String(50))
     resource_type: Mapped[str] = mapped_column(String(50))
     resource_id: Mapped[int] = mapped_column(Integer)
-    changes: Mapped[dict] = mapped_column(JSON)
+    changes: Mapped[dict[str, object]] = mapped_column(JSON)
     timestamp: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(timezone.utc)
     )

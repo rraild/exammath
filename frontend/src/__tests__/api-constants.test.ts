@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TYPE_NAMES } from '@/lib/api';
+import { TYPE_NAMES } from '@/shared/config/task-types';
 
 describe('TYPE_NAMES', () => {
   it('has all 20 types defined (0-19)', () => {

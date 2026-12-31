@@ -1,7 +1,8 @@
 'use client';
 
+import { apiErrorMessage } from '@/shared/api/error';
 import { useState } from 'react';
-import { useAuth } from '@/lib/auth-context';
+import { useAuth } from '@/features/auth/model/auth-context';
 import { profileApi } from '@/entities/user/api/profile-api';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -13,7 +14,7 @@ interface AccountSettingsProps {
 }
 
 export function AccountSettings({ onDeleteAccount }: AccountSettingsProps) {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const [fullName, setFullName] = useState(user?.full_name || '');
 
   const [oldPassword, setOldPassword] = useState('');
@@ -39,12 +40,12 @@ export function AccountSettings({ onDeleteAccount }: AccountSettingsProps) {
         old_password: oldPassword,
         new_password: newPassword,
       });
-      toast.success('Пароль успешно изменен');
+      toast.success('Пароль изменён. Войдите снова.');
+      await logout();
       setOldPassword('');
       setNewPassword('');
     } catch (e: unknown) {
-      const err = e as { response?: { data?: { detail?: string } } };
-      toast.error(err.response?.data?.detail || 'Ошибка при смене пароля');
+      toast.error(apiErrorMessage(e, 'Ошибка при смене пароля'));
     }
   };
 

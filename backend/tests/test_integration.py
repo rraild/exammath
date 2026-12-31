@@ -53,7 +53,7 @@ class TestStudentFlow:
 
 class TestTeacherFlow:
     async def test_teacher_variant_and_review(
-        self, client, teacher, student, admin, db_session
+        self, client, teacher, student, admin, db_session, classroom
     ):
         teacher_user, teacher_token = teacher
         student_user, student_token = student
@@ -91,7 +91,6 @@ class TestTeacherFlow:
 
 
 class TestAdminFlow:
-
     async def test_admin_class_management(
         self, client, admin, student, db_session
     ):
@@ -116,7 +115,7 @@ class TestAdminFlow:
         classes_resp = await client.get(
             "/api/classes", headers=auth_headers(student_token)
         )
-        assert class_resp.status_code == 200
+        assert classes_resp.status_code == 200
         class_ids = [c["id"] for c in classes_resp.json()]
         assert class_id in class_ids
 

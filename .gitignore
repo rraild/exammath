@@ -8,3 +8,9 @@ nginx/certs
 .vscode
 uploads
 .idea
+.env.*
+!.env.example
+.ruff_cache/
+.coverage*
+coverage.xml
+htmlcov/

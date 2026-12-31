@@ -1,10 +1,9 @@
-import os
-from typing import Literal, Optional
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel, EmailStr, Field, field_validator
 from slowapi import Limiter
 from slowapi.util import get_remote_address
+from starlette.concurrency import run_in_threadpool
 
 from backend.auth import (
     ACCESS_TOKEN_EXPIRE_DAYS,
@@ -16,7 +15,7 @@ from backend.core.config import IS_PROD
 from backend.core.deps import CurrentUser, DbSession
 from backend.domain.models.user import User
 from backend.repositories.user_repo import UserRepository
-from backend.schemas.auth import UserResponse, validate_password_strength
+from backend.schemas.auth import LoginRequest, RegisterRequest, UserResponse
 from backend.turnstile import verify_turnstile
 
 limiter = Limiter(key_func=get_remote_address)
@@ -26,7 +25,10 @@ COOKIE_MAX_AGE = ACCESS_TOKEN_EXPIRE_DAYS * 24 * 60 * 60
 SAME_SITE_MODE: Literal["strict", "lax"] = "strict" if IS_PROD else "lax"
 
 
-def _set_auth_cookie(response: Response, token: str) -> None:
+def _set_auth_cookie(response: Response, user: User) -> None:
+    token = create_access_token(
+        {"sub": user.id, "token_version": user.token_version}
+    )
     response.set_cookie(
         key="access_token",
         value=token,
@@ -38,42 +40,12 @@ def _set_auth_cookie(response: Response, token: str) -> None:
     )
 
 
-class RegisterRequest(BaseModel):
-    username: str = Field(min_length=3, max_length=50, pattern=r"^\w+$")
-    email: EmailStr
-    password: str = Field(min_length=8)
-    turnstile_token: Optional[str] = None
-
-    @field_validator("password")
-    @classmethod
-    def validate_password(cls, v: str) -> str:
-        return validate_password_strength(v)
-
-
-class LoginRequest(BaseModel):
-    username: str
-    password: str
-    turnstile_token: Optional[str] = None
-
-
-async def _verify_captcha(token: Optional[str]) -> None:
-    if os.getenv("PYTEST_CURRENT_TEST"):
-        return
-    if IS_PROD or os.getenv("TURNSTILE_SECRET_KEY"):
-        if not token:
-            raise HTTPException(
-                400, "Пожалуйста, пройдите проверку (нажмите галочку)"
-            )
-        if not await verify_turnstile(token):
-            raise HTTPException(400, "Капча не пройдена")
-
-
 @router.post("/register", response_model=UserResponse)
 @limiter.limit("5/minute")
 async def register(
     request: Request, data: RegisterRequest, response: Response, db: DbSession
 ) -> User:
-    await _verify_captcha(data.turnstile_token)
+    await verify_turnstile(data.turnstile_token)
 
     repo = UserRepository(db)
     if await repo.get_by_username(data.username):
@@ -84,16 +56,10 @@ async def register(
     user = await repo.create(
         username=data.username,
         email=data.email,
-        hashed_password=hash_password(data.password),
+        hashed_password=await run_in_threadpool(hash_password, data.password),
     )
-    await repo.create_stats(user.id)
 
-    _set_auth_cookie(
-        response,
-        create_access_token(
-            {"sub": user.id, "token_version": user.token_version}
-        ),
-    )
+    _set_auth_cookie(response, user)
     return user
 
 
@@ -102,19 +68,16 @@ async def register(
 async def login(
     request: Request, data: LoginRequest, response: Response, db: DbSession
 ) -> User:
-    await _verify_captcha(data.turnstile_token)
+    await verify_turnstile(data.turnstile_token)
 
     repo = UserRepository(db)
     user = await repo.get_by_username(data.username)
-    if not user or not verify_password(data.password, user.hashed_password):
+    if not user or not await run_in_threadpool(
+        verify_password, data.password, user.hashed_password
+    ):
         raise HTTPException(401, "Неверный логин или пароль")
 
-    _set_auth_cookie(
-        response,
-        create_access_token(
-            {"sub": user.id, "token_version": user.token_version}
-        ),
-    )
+    _set_auth_cookie(response, user)
     return user
 
 

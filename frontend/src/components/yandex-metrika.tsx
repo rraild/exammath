@@ -15,11 +15,11 @@ export function YandexMetrika() {
           })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=108688609', 'ym');
 
           ym(108688609, 'init', {
-              ssr:true, 
-              webvisor:true, 
-              clickmap:true, 
-              ecommerce:"dataLayer", 
-              accurateTrackBounce:true, 
+              ssr:true,
+              webvisor:false,
+              clickmap:true,
+              ecommerce:"dataLayer",
+              accurateTrackBounce:true,
               trackLinks:true
           });
         `}

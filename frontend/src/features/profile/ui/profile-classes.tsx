@@ -1,21 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import useSWR from 'swr';
+import Link from 'next/link';
 import { Card } from '@/components/ui/card';
-import { classApi, ClassDetailResponse } from '@/entities/class/api/class-api';
+import { classApi } from '@/entities/class/api/class-api';
 
 export function ProfileClasses() {
-  const [classes, setClasses] = useState<ClassDetailResponse[]>([]);
-
-  useEffect(() => {
-    classApi.getList().then(async (basicClasses) => {
-      const details = await Promise.all(
-        basicClasses.map((c) => classApi.getDetails(c.id)),
-      );
-      setClasses(details);
-    });
-  }, []);
-
+  const { data: classes = [], error } = useSWR('class-details', classApi.getDetails);
+  if (error) return <p role="alert">Не удалось загрузить классы</p>;
   if (classes.length === 0) return null;
 
   return (
@@ -57,11 +49,14 @@ export function ProfileClasses() {
                     key={assignment.variant_id}
                     className="flex items-center justify-between bg-blue-50 px-4 py-2 rounded-md border border-blue-100"
                   >
-                    <span className="font-medium text-blue-900">
+                    <Link
+                      href={'/variants/' + assignment.variant_id}
+                      className="font-medium text-blue-900 hover:underline"
+                    >
                       {assignment.title}
-                    </span>
+                    </Link>
                     <span className="text-sm text-blue-600">
-                      {new Date(assignment.assigned_at).toLocaleDateString('ru-RU')}
+                      {new Date(assignment.created_at).toLocaleDateString('ru-RU')}
                     </span>
                   </div>
                 ))}

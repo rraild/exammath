@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '@/shared/api/error';
 import { useState, useRef } from 'react';
 import { toast } from 'sonner';
 import { solutionApi } from '@/entities/solution/api/solution-api';
@@ -41,27 +42,36 @@ export function useSolutionEditor(): UseSolutionEditorReturn {
   };
 
   const loadFromSolution = (solutions: Solution[]) => {
-    if (!solutions.length) return;
-    const latest = solutions[0];
-    const textBlock = latest.content?.find((c) => c.type === 'text');
-    if (textBlock) setSolutionText(textBlock.value);
-    updateSolutionId(latest.id);
-    if (latest.files) {
-      setSolutionFiles(
-        latest.files.map((f: { id: number; filepath: string }) => ({
-          id: f.id,
-          filename: f.filepath,
-        })),
-      );
+    const draft = solutions.find((solution) => solution.is_correct == null);
+    const textBlock = draft?.content?.find((c) => c.type === 'text');
+    setSolutionText(textBlock?.value ?? '');
+    updateSolutionId(draft?.id ?? null);
+    setSolutionFiles(
+      draft?.files.map((f) => ({ id: f.id, filename: f.filepath })) ?? [],
+    );
+  };
+
+  const saveDraft = async (taskId: number, answer: string | null) => {
+    const data = await solutionApi.save(taskId, answer, [
+      { type: 'text', value: solutionText },
+    ]);
+    updateSolutionId(data.id);
+    return data.id;
+  };
+
+  const ensureDraft = async (taskId: number, answer: string | null) => {
+    if (solutionIdRef.current) return solutionIdRef.current;
+    try {
+      return await saveDraft(taskId, answer);
+    } catch {
+      toast.error('Сначала сохраните решение');
+      return null;
     }
   };
 
   const save = async (taskId: number, answer: string | null) => {
     try {
-      const data = await solutionApi.save(taskId, answer, [
-        { type: 'text', value: solutionText },
-      ]);
-      updateSolutionId(data.id);
+      await saveDraft(taskId, answer);
       toast.success('Решение сохранено!');
     } catch {
       toast.error('Ошибка сохранения');
@@ -74,8 +84,7 @@ export function useSolutionEditor(): UseSolutionEditorReturn {
       const data = await solutionApi.uploadFile(currentId, file);
       setSolutionFiles((prev) => [...prev, { id: data.id, filename: data.filename }]);
     } catch (err: unknown) {
-      const error = err as { response?: { data?: { detail?: string } } };
-      toast.error(error.response?.data?.detail || 'Ошибка загрузки файла');
+      toast.error(apiErrorMessage(err, 'Ошибка загрузки файла'));
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -107,19 +116,7 @@ export function useSolutionEditor(): UseSolutionEditorReturn {
   };
 
   const triggerUpload = async (taskId: number, answer: string | null) => {
-    if (!solutionId) {
-      try {
-        const data = await solutionApi.save(taskId, answer, [
-          { type: 'text', value: solutionText },
-        ]);
-        updateSolutionId(data.id);
-        fileInputRef.current?.click();
-      } catch {
-        toast.error('Сначала сохраните решение');
-      }
-    } else {
-      fileInputRef.current?.click();
-    }
+    if (await ensureDraft(taskId, answer)) fileInputRef.current?.click();
   };
 
   const handleWhiteboardSave = async (
@@ -127,19 +124,8 @@ export function useSolutionEditor(): UseSolutionEditorReturn {
     answer: string | null,
     blob: Blob,
   ) => {
-    let currentId = solutionIdRef.current;
-    if (!currentId) {
-      try {
-        const data = await solutionApi.save(taskId, answer, [
-          { type: 'text', value: solutionText },
-        ]);
-        updateSolutionId(data.id);
-        currentId = data.id;
-      } catch {
-        toast.error('Сначала сохраните решение');
-        return;
-      }
-    }
+    const currentId = await ensureDraft(taskId, answer);
+    if (!currentId) return;
     setShowWhiteboard(false);
     await uploadFileBlob(currentId, blob);
   };

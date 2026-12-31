@@ -1,5 +1,6 @@
 'use client';
 
+import { apiErrorMessage } from '@/shared/api/error';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -8,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { classApi } from '@/entities/class/api/class-api';
-import { userApi } from '@/entities/user/api/user-api';
+import { adminApi } from '@/entities/admin/api/admin-api';
 import type { SchoolClass, User } from '@/entities/user/model/types';
 
 export default function AdminClasses() {
@@ -28,8 +29,8 @@ export default function AdminClasses() {
 
   useEffect(() => {
     loadClasses();
-    userApi
-      .getAll()
+    adminApi
+      .getUsers({ page: 1, per_page: 1000 })
       .then(setAllUsers)
       .catch(() => {});
   }, []);
@@ -67,8 +68,7 @@ export default function AdminClasses() {
       setAddUserId('');
       loadClasses();
     } catch (e: unknown) {
-      const err = e as { response?: { data?: { detail?: string } } };
-      alert(err.response?.data?.detail ?? 'Ошибка добавления');
+      alert(apiErrorMessage(e, 'Ошибка добавления'));
     }
   };
 

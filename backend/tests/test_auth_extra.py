@@ -102,6 +102,10 @@ class TestTokenFormat:
             "sub": str(user.id),
             "exp": datetime.now(timezone.utc) + timedelta(days=1),
         }
-        token = jwt.encode(payload, "wrong-secret", algorithm=ALGORITHM)
+        token = jwt.encode(
+            payload,
+            "incorrect-secret-for-testing-token-signature",
+            algorithm=ALGORITHM,
+        )
         resp = await client.get("/api/auth/me", headers=auth_headers(token))
         assert resp.status_code == 401

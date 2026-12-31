@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/lib/auth-context';
+import { useAuth } from '@/features/auth/model/auth-context';
 import { Button } from '@/components/ui/button';
 import { useVariantManagement } from '@/features/variant-management/model/use-variant-management';
 import { VariantList } from '@/features/variant-management/ui/variant-list';
@@ -11,9 +11,18 @@ import type { Variant } from '@/entities/variant/model/types';
 import type { VariantCreate } from '@/entities/variant/api/variant-api';
 
 export default function TeacherPage() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const router = useRouter();
 
+  const allowed = user?.role === 'teacher' || user?.role === 'admin';
+  useEffect(() => {
+    if (!loading && !allowed) router.replace(user ? '/' : '/login');
+  }, [allowed, loading, router, user]);
+
+  return allowed ? <TeacherPanel /> : null;
+}
+
+function TeacherPanel() {
   const [showCreate, setShowCreate] = useState(false);
   const [editingVariant, setEditingVariant] = useState<Variant | null>(null);
 
@@ -26,13 +35,6 @@ export default function TeacherPage() {
     handleUpdate,
     handleDelete,
   } = useVariantManagement(true);
-
-  if (!user) return null;
-
-  if (user.role !== 'teacher' && user.role !== 'admin') {
-    router.push('/');
-    return null;
-  }
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">

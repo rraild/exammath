@@ -15,7 +15,7 @@ export interface Solution {
   user_id: number;
   task_id: number;
   answer?: string;
-  is_correct?: boolean;
+  is_correct?: boolean | null;
   content: SolutionContent[];
   files: SolutionFile[];
   created_at: string;

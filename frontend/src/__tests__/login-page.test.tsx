@@ -1,14 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import RegisterPage from '@/app/register/page';
 import LoginPage from '@/app/login/page';
 
 const mockLogin = vi.fn();
+const mockRegister = vi.fn();
 const mockPush = vi.fn();
 
-vi.mock('@/lib/auth-context', () => ({
+vi.mock('@/features/auth/model/auth-context', () => ({
   useAuth: () => ({
     login: mockLogin,
+    register: mockRegister,
   }),
 }));
 
@@ -36,7 +39,11 @@ vi.mock('next/link', () => ({
 
 vi.mock('@/components/turnstile', () => ({
   TurnstileWidget: ({ onSuccess }: { onSuccess: (t: string) => void }) => (
-    <button data-testid="turnstile" onClick={() => onSuccess('test-token')}>
+    <button
+      type="button"
+      data-testid="turnstile"
+      onClick={() => onSuccess('test-token')}
+    >
       captcha
     </button>
   ),
@@ -99,4 +106,36 @@ describe('LoginPage', () => {
 
     expect(await screen.findByText('Ошибка входа')).toBeInTheDocument();
   });
+});
+
+it('registers a student with a fresh challenge token after a validation error', async () => {
+  mockRegister
+    .mockRejectedValueOnce({
+      response: { data: { detail: [{ msg: 'Исправьте имя' }] } },
+    })
+    .mockResolvedValueOnce(undefined);
+  const user = userEvent.setup();
+  render(<RegisterPage />);
+  const password = screen.getByLabelText('Пароль');
+  expect(password).toHaveAttribute('minlength', '8');
+  await user.type(screen.getByLabelText('Имя пользователя'), 'student');
+  await user.type(screen.getByLabelText('Email'), 'student@example.com');
+  await user.type(password, 'Password1');
+  await user.click(screen.getByTestId('turnstile'));
+  await user.click(screen.getByText('Зарегистрироваться'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Исправьте имя');
+  expect(mockRegister).toHaveBeenCalledWith(
+    'student',
+    'student@example.com',
+    'Password1',
+    'test-token',
+  );
+  await user.click(screen.getByText('Зарегистрироваться'));
+  expect(mockRegister).toHaveBeenLastCalledWith(
+    'student',
+    'student@example.com',
+    'Password1',
+    '',
+  );
+  expect(mockPush).toHaveBeenCalledWith('/tasks');
 });

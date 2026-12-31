@@ -22,8 +22,16 @@ def _validate_file_size(file_bytes: bytes) -> None:
 
 def _open_image(file_bytes: bytes) -> Image.Image | None:
     try:
-        return Image.open(io.BytesIO(file_bytes))
-    except Exception:
+        image = Image.open(
+            io.BytesIO(file_bytes),
+            formats=["JPEG", "PNG", "WEBP", "GIF", "BMP"],
+        )
+        if image.width * image.height > 25_000_000:
+            image.close()
+            return None
+        image.load()
+        return image
+    except (OSError, ValueError, Image.DecompressionBombError, SyntaxError):
         return None
 
 
@@ -50,7 +58,7 @@ def _resize_if_needed(img: Image.Image) -> Image.Image:
         return img
 
     ratio = min(MAX_WIDTH / width, MAX_HEIGHT / height)
-    new_size = (int(width * ratio), int(height * ratio))
+    new_size = (max(1, int(width * ratio)), max(1, int(height * ratio)))
     return img.resize(new_size, Image.Resampling.LANCZOS)
 
 

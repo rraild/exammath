@@ -4,3 +4,8 @@ npm-debug.log
 out
 build
 .env*.local
+.env*
+coverage
+playwright-report
+test-results
+*.tsbuildinfo

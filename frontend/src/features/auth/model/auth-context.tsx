@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState } from 'react';
+import { SWRConfig } from 'swr';
 import { useRouter } from 'next/navigation';
 import http from '@/shared/api/http';
 import type { User } from '@/entities/user/model/types';
@@ -71,6 +72,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     await http.post('/auth/logout');
     setUser(null);
+    router.replace('/');
   };
 
   useEffect(() => {
@@ -78,14 +80,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const handleUnauthorized = () => router.push('/login');
+    const handleUnauthorized = () => {
+      setUser(null);
+      router.push('/login');
+    };
     window.addEventListener('auth-unauthorized', handleUnauthorized);
     return () => window.removeEventListener('auth-unauthorized', handleUnauthorized);
   }, [router]);
 
   return (
     <AuthContext.Provider value={{ user, loading, refetch, login, register, logout }}>
-      {children}
+      <SWRConfig key={user?.id ?? 'guest'} value={{ provider: () => new Map() }}>
+        {children}
+      </SWRConfig>
     </AuthContext.Provider>
   );
 }

@@ -16,6 +16,8 @@ export function TurnstileWidget({ onSuccess }: TurnstileWidgetProps) {
       <Turnstile
         siteKey={SITE_KEY}
         onSuccess={onSuccess}
+        onExpire={() => onSuccess('')}
+        onError={() => onSuccess('')}
         options={{
           theme: 'light',
           language: 'ru',

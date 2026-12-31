@@ -8,7 +8,7 @@ from backend.schemas.task import TaskResponse
 
 
 class VariantCreate(BaseModel):
-    title: str
+    title: str = Field(min_length=1, max_length=200)
     description: Optional[str] = None
     task_ids: list[int]
     class_id: Optional[int] = None
@@ -16,7 +16,7 @@ class VariantCreate(BaseModel):
 
 
 class VariantUpdate(BaseModel):
-    title: Optional[str] = None
+    title: Optional[str] = Field(None, min_length=1, max_length=200)
     description: Optional[str] = None
     task_ids: Optional[list[int]] = None
     class_id: Optional[int] = None

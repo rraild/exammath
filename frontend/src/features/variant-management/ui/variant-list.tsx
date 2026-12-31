@@ -27,7 +27,8 @@ export function VariantList({ variants, classes, onDelete, onEdit }: VariantList
     <div className="space-y-4">
       {variants.map((v) => {
         const variantClass = classes.find((c) => c.id === v.class_id);
-        const students = variantClass?.members ?? [];
+        const students =
+          variantClass?.members.filter((member) => member.role === 'student') ?? [];
         const isExpanded = expandedVariant === v.id;
 
         return (

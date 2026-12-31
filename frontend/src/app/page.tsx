@@ -7,7 +7,7 @@ export default function HomePage() {
       <p className="text-xl text-gray-600 mb-8">
         Банк заданий ЕГЭ по математике — профильный уровень
       </p>
-      <div className="flex gap-4">
+      <div className="flex flex-wrap justify-center gap-4">
         <Link
           href="/tasks"
           className="px-6 py-3 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 transition"

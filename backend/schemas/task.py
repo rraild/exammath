@@ -35,8 +35,8 @@ class TaskAdminResponse(TaskResponse):
 class TaskUpdate(BaseModel):
     text: Optional[str] = Field(None, min_length=1)
     task_type: Optional[int] = Field(None, ge=0, le=19)
-    answer: Optional[str] = None
-    hint: Optional[str] = None
+    answer: Optional[str] = Field(None, max_length=100)
+    hint: Optional[str] = Field(None, max_length=200)
 
 
 class TaskListResponse(BaseModel):
@@ -63,3 +63,9 @@ class TaskSearchQuery(BaseModel):
 
 class VoteRequest(BaseModel):
     vote: Literal["like", "dislike"] | None = None
+
+
+class VoteResponse(BaseModel):
+    likes: int
+    dislikes: int
+    user_vote: Literal["like", "dislike"] | None

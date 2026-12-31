@@ -1,7 +1,7 @@
 import http from '@/shared/api/http';
 import type { Task, TaskListResponse } from '../model/types';
 
-interface GetTasksParams {
+export interface GetTasksParams {
   page?: number;
   per_page?: number;
   task_type?: number;

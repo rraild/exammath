@@ -26,9 +26,9 @@ export const variantApi = {
 
   getStudentSolutions: (variantId: number, studentId: number) =>
     http
-      .get<
-        VariantStudentSolution[]
-      >(`/variants/${variantId}/student/${studentId}/solutions`)
+      .get<VariantStudentSolution[]>(
+        `/variants/${variantId}/student/${studentId}/solutions`,
+      )
       .then((r) => r.data),
 
   getTeacherVariants: () =>

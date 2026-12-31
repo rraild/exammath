@@ -21,7 +21,7 @@ export interface ClassMemberDetail {
 export interface ClassAssignmentResponse {
   variant_id: number;
   title: string;
-  assigned_at: string;
+  created_at: string;
   deadline?: string | null;
 }
 
@@ -35,8 +35,8 @@ export interface ClassDetailResponse {
 export const classApi = {
   getList: () => http.get<SchoolClass[]>('/classes').then((r) => r.data),
 
-  getDetails: (classId: number) =>
-    http.get<ClassDetailResponse>(`/classes/${classId}/details`).then((r) => r.data),
+  getDetails: () =>
+    http.get<ClassDetailResponse[]>('/classes/details').then((r) => r.data),
 
   create: (data: ClassCreate) =>
     http.post<SchoolClass>('/classes', data).then((r) => r.data),

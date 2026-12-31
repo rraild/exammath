@@ -1,5 +1,6 @@
 'use client';
 
+import { apiErrorMessage } from '@/shared/api/error';
 import { useState } from 'react';
 import useSWR from 'swr';
 import Link from 'next/link';
@@ -52,8 +53,7 @@ export default function AdminUsers() {
       toast.success('Пользователь успешно удален');
       mutate();
     } catch (e: unknown) {
-      const err = e as { response?: { data?: { detail?: string } } };
-      toast.error(err.response?.data?.detail || 'Ошибка при удалении пользователя');
+      toast.error(apiErrorMessage(e, 'Ошибка при удалении пользователя'));
     }
   };
 

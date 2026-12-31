@@ -1,8 +1,5 @@
-from sqlalchemy import select
-
-from backend.domain.models.solution import Solution
 from backend.repositories.user_repo import UserRepository
-from backend.schemas.stats import TypeStatItem, UserStatsResponse
+from backend.schemas.stats import HistoryItem, TypeStatItem, UserStatsResponse
 
 
 class StatsService:
@@ -53,20 +50,9 @@ class StatsService:
             )
         return sorted(items, key=lambda x: x.task_type)
 
-    async def get_history(self, user_id: int) -> list[dict]:
-        result = await self._users._db.execute(
-            select(Solution)
-            .where(Solution.user_id == user_id)
-            .order_by(Solution.created_at.desc())
-            .limit(50)
-        )
+    async def get_history(self, user_id: int) -> list[HistoryItem]:
+        solutions = await self._users.history(user_id)
         return [
-            {
-                "id": s.id,
-                "task_id": s.task_id,
-                "answer": s.answer,
-                "is_correct": s.is_correct,
-                "created_at": s.created_at.isoformat(),
-            }
-            for s in result.scalars().all()
+            HistoryItem.model_validate(s, from_attributes=True)
+            for s in solutions
         ]

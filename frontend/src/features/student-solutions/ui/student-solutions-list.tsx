@@ -4,8 +4,7 @@ import { useState } from 'react';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { API_BASE } from '@/shared/api/http';
-import { solutionApi } from '@/entities/solution/api/solution-api';
+import { solutionApi, solutionFileUrl } from '@/entities/solution/api/solution-api';
 import type { Solution } from '@/entities/solution/model/types';
 
 interface StudentSolutionsListProps {
@@ -68,14 +67,24 @@ export function StudentSolutionsList({ taskId }: StudentSolutionsListProps) {
             {s.files?.length > 0 && (
               <div className="flex flex-wrap gap-2 mt-2">
                 {s.files.map((f) => (
-                  <div key={f.id} className="relative w-32 h-32">
-                    <Image
-                      src={`${API_BASE}/uploads/${f.filepath}`}
-                      alt="Решение ученика"
-                      fill
-                      className="rounded border object-contain"
-                    />
-                  </div>
+                  <a
+                    key={f.id}
+                    href={solutionFileUrl(f.id)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="relative w-32 h-32"
+                  >
+                    {f.filepath.endsWith('.txt') ? (
+                      f.filename
+                    ) : (
+                      <Image
+                        src={solutionFileUrl(f.id)}
+                        alt="Решение ученика"
+                        fill
+                        className="rounded border object-contain"
+                      />
+                    )}
+                  </a>
                 ))}
               </div>
             )}

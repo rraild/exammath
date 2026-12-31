@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import useSWR from 'swr';
+import { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { TaskSearch } from '@/features/task-search/ui/task-search';
+import { Pagination } from '@/components/pagination';
 import { Badge } from '@/components/ui/badge';
 import { adminApi } from '@/entities/admin/api/admin-api';
 import { TYPE_NAMES } from '@/shared/config/task-types';
@@ -19,35 +21,24 @@ function truncateText(text: string, max: number) {
 }
 
 export default function AdminTasks() {
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [pages, setPages] = useState(1);
   const [search, setSearch] = useState('');
   const [taskType, setTaskType] = useState<number | null>(null);
   const [activeFilter, setActiveFilter] = useState<string | null>(null);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
 
-  const fetchTasks = useCallback(async () => {
-    try {
-      const data = await adminApi.getTasks({
+  const { data, error, mutate } = useSWR(
+    ['admin-tasks', page, taskType, activeFilter, search],
+    () =>
+      adminApi.getTasks({
         page,
         per_page: 10,
-        task_type: activeFilter ? undefined : (taskType ?? undefined),
+        task_type: taskType ?? undefined,
         search: search || undefined,
         filter: activeFilter ?? undefined,
-      });
-      setTasks(data.tasks);
-      setTotal(data.total);
-      setPages(data.pages);
-    } catch {
-      /* */
-    }
-  }, [page, taskType, activeFilter, search]);
-
-  useEffect(() => {
-    fetchTasks();
-  }, [fetchTasks]);
+      }),
+  );
+  const { tasks = [], pages = 1, total = 0 } = data ?? {};
 
   const handleFilterClick = (filter: string) => {
     setActiveFilter((prev) => (prev === filter ? null : filter));
@@ -63,50 +54,17 @@ export default function AdminTasks() {
 
   return (
     <div>
-      <div className="flex gap-3 mb-4">
-        <Input
-          placeholder="Поиск..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              setPage(1);
-              fetchTasks();
-            }
-          }}
-          className="flex-1"
-        />
-        <Button
-          onClick={() => {
-            setPage(1);
-            fetchTasks();
-          }}
-        >
-          Найти
-        </Button>
-      </div>
-
-      <div className="flex flex-wrap gap-1.5 mb-2">
-        <Button
-          size="sm"
-          variant={taskType === null && !activeFilter ? 'default' : 'outline'}
-          onClick={() => handleTypeClick(null)}
-        >
-          Все
-        </Button>
-        {Array.from({ length: 19 }, (_, i) => i + 1).map((t) => (
-          <Button
-            key={t}
-            size="sm"
-            variant={taskType === t && !activeFilter ? 'default' : 'outline'}
-            onClick={() => handleTypeClick(t)}
-            title={TYPE_NAMES[t]}
-          >
-            {t}
-          </Button>
-        ))}
-      </div>
-
+      <TaskSearch
+        admin
+        filtered={!!activeFilter}
+        type={taskType}
+        onType={handleTypeClick}
+        onSearch={(query) => {
+          setPage(1);
+          setSearch(query);
+        }}
+      />
+      {error && <p role="alert">Не удалось загрузить задания</p>}
       <div className="flex flex-wrap gap-1.5 mb-4">
         <Button
           size="sm"
@@ -144,7 +102,7 @@ export default function AdminTasks() {
           onClose={() => setEditingTask(null)}
           onSaved={() => {
             setEditingTask(null);
-            fetchTasks();
+            void mutate();
           }}
         />
       )}
@@ -194,27 +152,7 @@ export default function AdminTasks() {
         ))}
       </div>
 
-      {pages > 1 && (
-        <div className="flex justify-center gap-2 mt-6">
-          <Button
-            variant="outline"
-            disabled={page <= 1}
-            onClick={() => setPage(page - 1)}
-          >
-            ◀
-          </Button>
-          <span className="flex items-center px-4 text-sm">
-            {page}/{pages}
-          </span>
-          <Button
-            variant="outline"
-            disabled={page >= pages}
-            onClick={() => setPage(page + 1)}
-          >
-            ▶
-          </Button>
-        </div>
-      )}
+      <Pagination page={page} pages={pages} onChange={setPage} />
     </div>
   );
 }

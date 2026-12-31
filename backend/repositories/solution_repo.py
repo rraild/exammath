@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from backend.domain.models.solution import Solution, SolutionFile
+from backend.schemas.solution import SolutionResponse
 
 
 class SolutionRepository:
@@ -27,7 +28,7 @@ class SolutionRepository:
         else:
             q = q.where(Solution.is_correct.is_(is_correct))
 
-        q = q.order_by(Solution.created_at.desc()).limit(1)
+        q = q.order_by(Solution.created_at.desc(), Solution.id.desc()).limit(1)
 
         result = await self._db.execute(q)
         return result.scalar_one_or_none()
@@ -38,32 +39,46 @@ class SolutionRepository:
         result = await self._db.execute(
             select(Solution)
             .where(Solution.user_id == user_id, Solution.task_id == task_id)
-            .order_by(Solution.created_at.desc())
+            .order_by(Solution.created_at.desc(), Solution.id.desc())
         )
         return list(result.scalars().all())
 
-    async def get_all_for_task(self, task_id: int) -> list[Solution]:
-        result = await self._db.execute(
-            select(Solution)
-            .where(Solution.task_id == task_id)
-            .order_by(Solution.created_at.desc())
+    async def get_all_for_task(
+        self, task_id: int, students: list[int] | None
+    ) -> list[Solution]:
+        query = select(Solution).where(Solution.task_id == task_id)
+        if students is not None:
+            query = query.where(Solution.user_id.in_(students))
+        return list(
+            await self._db.scalars(
+                query.order_by(Solution.created_at.desc(), Solution.id.desc())
+            )
         )
-        return list(result.scalars().all())
+
+    async def get_file(self, file_id: int) -> tuple[str, int] | None:
+        row = (
+            await self._db.execute(
+                select(SolutionFile.filepath, Solution.user_id)
+                .join(Solution)
+                .where(SolutionFile.id == file_id)
+            )
+        ).one_or_none()
+        return (row.filepath, row.user_id) if row else None
 
     async def get_latest_for_tasks(
         self, user_id: int, task_ids: list[int]
-    ) -> dict[int, Solution]:
+    ) -> dict[int, SolutionResponse]:
         result = await self._db.execute(
             select(Solution)
             .options(selectinload(Solution.files))
             .where(Solution.user_id == user_id, Solution.task_id.in_(task_ids))
-            .order_by(Solution.created_at.desc())
+            .order_by(Solution.created_at.desc(), Solution.id.desc())
         )
 
-        solutions: dict[int, Solution] = {}
+        solutions: dict[int, SolutionResponse] = {}
         for s in result.scalars().all():
             if s.task_id not in solutions:
-                solutions[s.task_id] = s
+                solutions[s.task_id] = SolutionResponse.model_validate(s)
             else:
                 existing = solutions[s.task_id]
                 if existing.answer is None and s.answer is not None:
@@ -73,7 +88,7 @@ class SolutionRepository:
                 if not existing.content and s.content:
                     existing.content = s.content
                 if not existing.files and s.files:
-                    existing.files = s.files
+                    existing.files = SolutionResponse.model_validate(s).files
 
         return solutions
 
@@ -107,11 +122,5 @@ class SolutionRepository:
         return sf
 
     async def delete(self, solution: Solution) -> None:
-        files_result = await self._db.execute(
-            select(SolutionFile).where(SolutionFile.solution_id == solution.id)
-        )
-        for f in files_result.scalars().all():
-            await self._db.delete(f)
-
         await self._db.delete(solution)
         await self._db.commit()
