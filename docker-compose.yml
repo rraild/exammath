@@ -30,7 +30,7 @@ services:
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required}
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
     volumes:
-      - uploads:/app/uploads
+      - "${UPLOADS_SOURCE:-./uploads}:/app/uploads"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
       interval: 5s

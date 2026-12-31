@@ -7,6 +7,10 @@ import { AnswerChecker } from '@/features/task-check/ui/answer-checker';
 import { solutionApi } from '@/entities/solution/api/solution-api';
 import { CookieConsent } from '@/components/cookie-consent';
 
+vi.mock('@/components/google-analytics', () => ({
+  GoogleAnalytics: () => <span>Google Analytics</span>,
+}));
+
 vi.mock('@/components/yandex-metrika', () => ({
   YandexMetrika: () => <span>Analytics</span>,
 }));
@@ -54,8 +58,10 @@ it.each(['Принять', 'Отклонить'])(
     localStorage.clear();
     render(<CookieConsent />);
     expect(screen.queryByText('Analytics')).toBeNull();
+    expect(screen.queryByText('Google Analytics')).toBeNull();
     await userEvent.click(await screen.findByText(choice));
     expect(Boolean(screen.queryByText('Analytics'))).toBe(choice === 'Принять');
+    expect(Boolean(screen.queryByText('Google Analytics'))).toBe(choice === 'Принять');
     expect(localStorage.getItem('cookie-consent')).toBe(String(choice === 'Принять'));
   },
 );
